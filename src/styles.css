@@ -554,7 +554,7 @@
 .saved-timetable-sidebar .saved-timetable-version svg{color:#e7f0ff}
 .saved-timetable-sidebar .saved-timetable-delete{color:#e7f0ff}
 .saved-timetable-sidebar .saved-timetable-delete:hover:not(:disabled){border-color:#fff;background:#fff;color:#85343a}
-.page-intro{margin-bottom:24px}
+.workspace-layout>.main-content>.page-intro{position:relative;top:-12px;left:calc((2.8vw - max(190px, 14.7vw) - 2.5vw)/2);margin-bottom:24px}
 .eyebrow{font-size:12px;letter-spacing:.15em;margin-bottom:8px}
 .section-list{gap:6px}
 .section-list>.accordion:first-child{margin-bottom:4px}
@@ -575,6 +575,7 @@ body{background:#f1f6fc}
 @media(max-width:1180px){
   .workspace-layout{width:min(100% - 44px,1120px);margin:0 auto;padding:17px 0 28px;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;min-height:0}
   .workspace-layout>.main-content{padding:0}
+  .workspace-layout>.main-content>.page-intro{top:0;left:0}
   .saved-timetable-sidebar{position:static;align-self:auto;height:auto;min-height:0;max-height:230px}
 }
 @media(max-width:540px){
