@@ -134,6 +134,14 @@ function genericWorkloadIssue(total: number, capacity: number): string | null {
   return null
 }
 
+function ConfiguredWorkloadSummary({ configured, required }: { configured: number; required: number }) {
+  const issue = genericWorkloadIssue(configured, required)
+  return <>
+    <div className="info-note"><span className="info-mark">i</span><span>Configured Workload: <strong>{configured} / {required}</strong></span></div>
+    {issue && <p className="validation-error" role="alert">{issue}</p>}
+  </>
+}
+
 type SectionKey = 'collegeTimings' | 'academic' | 'staff' | 'sections' | 'coreSubjects' | 'otherSubjects' | 'labs' | 'specialActivities' | 'rules'
 interface AccordionProps { id: SectionKey; number: string; title: string; description: string; icon: typeof GraduationCap; count?: string; open: boolean; onToggle: (id: SectionKey) => void; children: React.ReactNode }
 
@@ -2073,25 +2081,30 @@ function App() {
           })}</div>
         </Accordion>
         <Accordion id="coreSubjects" number="04" title="Core / Main Subjects" description="Configured subjects with section-specific teacher assignments." icon={BookOpen} count={`${setup.coreSubjects.length} subjects`} open={openSection === 'coreSubjects'} onToggle={toggle}>
+          <ConfiguredWorkloadSummary configured={genericWorkload} required={weeklyTimetableCapacity} />
           <CoreSubjectTable rows={setup.coreSubjects} staff={setup.staff} assignments={setup.sectionSubjectAssignments} onAssign={assignTeacher} onAssignTeam={assignCoreTeacherTeam} onUpdate={updateCoreSubject} onAdd={addCoreSubject} onRemove={removeCoreSubject} sectionIds={sectionIds} />
           {coreAssignmentError && <p className="validation-error" role="alert">{coreAssignmentError}</p>}
           <div className="info-note"><span className="info-mark">i</span><span><strong>Teacher assignment rule</strong> · A teacher may teach only one Core / Main subject within a section. Teachers can be assigned to different subjects in other sections.</span></div>
         </Accordion>
         <Accordion id="otherSubjects" number="05" title="Other Subjects" description="Configure optional subjects, weekly hours and section-specific staff." icon={BookOpen} count={`${setup.otherSubjects.length} subjects`} open={openSection === 'otherSubjects'} onToggle={toggle}>
+          <ConfiguredWorkloadSummary configured={genericWorkload} required={weeklyTimetableCapacity} />
           <OtherSubjectTable rows={setup.otherSubjects} staff={setup.staff} assignments={setup.sectionSubjectAssignments} onAssign={(sectionId, subjectId, teacherId) => assignTeacher(sectionId, subjectId, teacherId)} onUpdate={updateOtherSubject} onAdd={addOtherSubject} onRemove={(id) => removeSubject('otherSubjects', id)} sectionIds={sectionIds} />
         </Accordion>
         <Accordion id="labs" number="06" title="Labs" description="Configured labs with section-specific teachers." icon={FlaskConical} count={`${setup.labMaster.length} configured labs`} open={openSection === 'labs'} onToggle={toggle}>
+          <ConfiguredWorkloadSummary configured={genericWorkload} required={weeklyTimetableCapacity} />
           <LabAssignmentTable rows={setup.labAssignments} master={setup.labMaster} staff={setup.staff} onAssign={assignLabTeacher} onUpdate={updateLab} onAdd={addLab} onRemove={removeLab} sectionIds={sectionIds} />
           {labAssignmentError && <p className="validation-error" role="alert">{labAssignmentError}</p>}
           {setup.labMaster.length > 0 && <div className="info-note"><span className="info-mark">i</span><span>Lab blocks use Hours/Week and are scheduled continuously, up to 4 periods per block.</span></div>}
         </Accordion>
         <Accordion id="specialActivities" number="07" title="Special Activities" description={isGenericConfiguration ? 'Configure optional activities, Placement and section-specific staff.' : 'Fixed activities and advisor-led library / mentoring.'} icon={Star} count={`${setup.specialActivities.length} activities`} open={openSection === 'specialActivities'} onToggle={toggle}>
+          <ConfiguredWorkloadSummary configured={genericWorkload} required={weeklyTimetableCapacity} />
           <SpecialActivitiesTable rows={setup.specialActivities} staff={setup.staff} assignments={setup.specialActivityAssignments} onUpdate={updateSpecialActivity} onAssign={assignSpecialActivity} onAdd={addSpecialActivity} onRemove={removeSpecialActivity} sectionIds={sectionIds} showPlacementControls={isGenericConfiguration} />
           {isGenericConfiguration && (placementActivity || setup.placementException?.enabled) && <PlacementExceptionControls enabled={setup.placementException?.enabled ?? false} placementExists={Boolean(placementActivity && placementEnabled)} blockDuration={Math.min(placementActivity?.hoursPerWeek ?? 0, 4)} exception={setup.placementException} coreSubjects={setup.coreSubjects} otherSubjects={setup.otherSubjects} sections={setup.sections} onEnabledChange={updatePlacementExceptionEnabled} onModeChange={updatePlacementExceptionMode} onSubjectChange={updatePlacementAlternateSubject} />}
           {setup.specialActivities.length > 0 && <div className="info-note"><span className="info-mark">i</span><span>Activity teachers are selectable per section from this configuration’s Staff Members list.</span></div>}
         </Accordion>
         <Accordion id="rules" number="08" title="Scheduling Rules" description="Scheduling configuration for the selected academic programme." icon={Settings2} count={genericConfigurationReady ? 'Configured' : 'Not configured'} open={openSection === 'rules'} onToggle={toggle}>
           <section className="rule-group">
+            <ConfiguredWorkloadSummary configured={genericWorkload} required={weeklyTimetableCapacity} />
             <div className="rule-group-heading"><span>Configurable scheduling preferences</span><span className="rule-badge optional">GENERIC RULES</span></div>
             <div className="field-grid">
               <Field label="Allow Special Activities on Consecutive Days" value={genericScheduling.allowConsecutiveSpecialActivityDays === true ? 'on' : 'off'} choices={[{ value: 'on', label: 'ON' }, { value: 'off', label: 'OFF' }]} onChange={(value) => updateGenericScheduling({ allowConsecutiveSpecialActivityDays: value === 'on' })} />
@@ -2109,8 +2122,6 @@ function App() {
                 </label>)}
             </fieldset>}
             <div className="info-note"><span className="info-mark">i</span><span>Tests use only selected Core / Main Subjects and count toward their weekly hours; Other Subjects cannot be tests. Normal Special Activities cannot use P1, and at most one normal Special Activity may be scheduled per section per day. Consecutive activity days follow the setting above.</span></div>
-            <div className="info-note"><span className="info-mark">i</span><span>Configured Workload: <strong>{genericWorkload} / {weeklyTimetableCapacity}</strong></span></div>
-            {genericWorkloadIssue(genericWorkload, weeklyTimetableCapacity) && <p className="validation-error" role="alert">{genericWorkloadIssue(genericWorkload, weeklyTimetableCapacity)}</p>}
             {genericTestPolicy === 'on' && p1TestSubjectIds.length === 0 && <p className="validation-error" role="alert">Select at least one Core / Main Subject for P1 tests, or turn Test off.</p>}
           </section>
         </Accordion>
