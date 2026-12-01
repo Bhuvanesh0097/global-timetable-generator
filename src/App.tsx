@@ -1289,6 +1289,7 @@ function App() {
     setLabAssignmentError(null)
     setStaffAssignmentError(null)
     setEditingStaffId(null)
+    setAddingStaffId(null)
   }
   const [openSection, setOpenSection] = useState<SectionKey | null>('academic')
   const [isGenerating, setIsGenerating] = useState(false)
@@ -1315,6 +1316,7 @@ function App() {
   const [labAssignmentError, setLabAssignmentError] = useState<string | null>(null)
   const [staffAssignmentError, setStaffAssignmentError] = useState<string | null>(null)
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null)
+  const [addingStaffId, setAddingStaffId] = useState<string | null>(null)
 
   const refreshSavedTimetableNavigation = async () => {
     setSavedNavigationLoading(true)
@@ -1363,33 +1365,40 @@ function App() {
   const addStaff = () => {
     const id = nextGlobalStaffId(setup.staff)
     setEditingStaffId(id)
+    setAddingStaffId(id)
     setStaffAssignmentError(null)
     updateSetup((current) => ({ ...current, staff: [...current.staff, { id, name: '' }] }))
   }
-  const updateStaff = (id: string, patch: Partial<StaffMember>) => updateSetup((current) => {
-    const target = current.staff.find((person) => person.id === id)
-    if (!target) return current
+  const updateStaff = (id: string, patch: Partial<StaffMember>) => {
     const nextId = patch.id !== undefined ? patch.id.trim() : id
-    const updatedStaff = current.staff.map((person) => person.id === id ? { ...person, ...patch, id: nextId || id } : person)
-    const replaceTeacherId = (teacherId: string) => teacherId === id ? nextId || id : teacherId
-    return {
-      ...current,
-      staff: updatedStaff,
-      sections: current.sections.map((section) => section.classAdvisorId === id ? { ...section, classAdvisorId: replaceTeacherId(section.classAdvisorId) } : section),
-      sectionSubjectAssignments: current.sectionSubjectAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
-      labAssignments: current.labAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
-      specialActivityAssignments: current.specialActivityAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
-      ...(current.placementException ? {
-        placementException: {
-          ...current.placementException,
-          alternateSubjects: current.placementException.alternateSubjects.map((alternate) => ({
-            ...alternate,
-            teacherAssignments: alternate.teacherAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
-          })),
-        },
-      } : {}),
+    if (addingStaffId === id && patch.id !== undefined) {
+      setAddingStaffId(nextId || id)
+      setEditingStaffId(nextId || id)
     }
-  })
+    updateSetup((current) => {
+      const target = current.staff.find((person) => person.id === id)
+      if (!target) return current
+      const updatedStaff = current.staff.map((person) => person.id === id ? { ...person, ...patch, id: nextId || id } : person)
+      const replaceTeacherId = (teacherId: string) => teacherId === id ? nextId || id : teacherId
+      return {
+        ...current,
+        staff: updatedStaff,
+        sections: current.sections.map((section) => section.classAdvisorId === id ? { ...section, classAdvisorId: replaceTeacherId(section.classAdvisorId) } : section),
+        sectionSubjectAssignments: current.sectionSubjectAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
+        labAssignments: current.labAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
+        specialActivityAssignments: current.specialActivityAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
+        ...(current.placementException ? {
+          placementException: {
+            ...current.placementException,
+            alternateSubjects: current.placementException.alternateSubjects.map((alternate) => ({
+              ...alternate,
+              teacherAssignments: alternate.teacherAssignments.map((assignment) => assignment.teacherId === id ? { ...assignment, teacherId: replaceTeacherId(assignment.teacherId) } : assignment),
+            })),
+          },
+        } : {}),
+      }
+    })
+  }
   const removeStaff = (id: string) => {
     const fixedAssignment = setup.specialActivityAssignments.find((assignment) => assignment.teacherId === id && assignment.activityId !== 'library-mentoring')
     if (fixedAssignment) {
@@ -1399,6 +1408,7 @@ function App() {
     }
     setStaffAssignmentError(null)
     if (editingStaffId === id) setEditingStaffId(null)
+    if (addingStaffId === id) setAddingStaffId(null)
     updateSetup((current) => ({
       ...current,
       staff: current.staff.filter((person) => person.id !== id),
@@ -1941,6 +1951,25 @@ function App() {
       setLockingVersion(false)
     }
   }
+  const newStaffDraft = addingStaffId ? setup.staff.find((person) => person.id === addingStaffId) : undefined
+  const renderStaffRow = (person: StaffMember, index: number) => {
+    const editing = editingStaffId === person.id
+    return <tr key={person.id}><td className="row-number">{index + 1}</td><td>{editing
+      ? <input aria-label={`Staff ID ${index + 1}`} value={person.id} onChange={(e) => updateStaff(person.id, { id: e.target.value })} placeholder="ST001" />
+      : person.id}</td><td>{editing
+      ? <input aria-label={`Staff name ${index + 1}`} value={person.name} onChange={(e) => updateStaff(person.id, { name: e.target.value })} placeholder="Full name" />
+      : person.name}</td><td><div className="staff-row-actions">{editing
+        ? <><button className="text-button" onClick={() => { setEditingStaffId(null); if (addingStaffId === person.id) setAddingStaffId(null) }} disabled={!person.name.trim() || !person.id.trim()}>Save</button><button className="icon-button" aria-label={`Cancel editing ${person.name || 'staff member'}`} onClick={() => {
+          if (!person.name.trim() || !person.id.trim()) removeStaff(person.id)
+          else {
+            setEditingStaffId(null)
+            if (addingStaffId === person.id) setAddingStaffId(null)
+          }
+        }}>Cancel</button></>
+        : <button className="text-button" onClick={() => setEditingStaffId(person.id)}>Edit</button>}
+        <button className="icon-button danger" aria-label={`Delete ${person.name || 'staff member'}`} onClick={() => removeStaff(person.id)}><Trash2 size={15} /></button>
+      </div></td></tr>
+  }
   return <div className="app-shell">
     <header className="topbar">
       <img className="college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" />
@@ -2024,18 +2053,12 @@ function App() {
         </Accordion>
         <Accordion id="staff" number="02" title="Staff Members" description="Add and manage the teaching staff for this timetable." icon={Users} count={`${setup.staff.length} staff`} open={openSection === 'staff'} onToggle={toggle}>
           {staffAssignmentError && <p className="validation-error" role="alert">{staffAssignmentError}</p>}
-          <div className="table-wrap"><div className="subtable-heading"><h3>Staff Members</h3><button className="text-button" onClick={addStaff}><Plus size={15} /> Add Staff</button></div><table><thead><tr><th className="row-number">#</th><th>Staff ID</th><th>Staff Name</th><th aria-label="Actions" /></tr></thead><tbody>{setup.staff.map((person, i) => {
-            const editing = editingStaffId === person.id
-            return <tr key={person.id}><td className="row-number">{i + 1}</td><td>{editing
-              ? <input aria-label={`Staff ID ${i + 1}`} value={person.id} onChange={(e) => updateStaff(person.id, { id: e.target.value })} placeholder="ST001" />
-              : person.id}</td><td>{editing
-              ? <input aria-label={`Staff name ${i + 1}`} value={person.name} onChange={(e) => updateStaff(person.id, { name: e.target.value })} placeholder="Full name" />
-              : person.name}</td><td><div className="staff-row-actions">{editing
-                ? <><button className="text-button" onClick={() => setEditingStaffId(null)} disabled={!person.name.trim() || !person.id.trim()}>Save</button><button className="icon-button" aria-label={`Cancel editing ${person.name || 'staff member'}`} onClick={() => { if (!person.name.trim() || !person.id.trim()) removeStaff(person.id); else setEditingStaffId(null) }}>Cancel</button></>
-                : <button className="text-button" onClick={() => setEditingStaffId(person.id)}>Edit</button>}
-                <button className="icon-button danger" aria-label={`Delete ${person.name || 'staff member'}`} onClick={() => removeStaff(person.id)}><Trash2 size={15} /></button>
-              </div></td></tr>
-          })}</tbody></table></div>
+          <div className="table-wrap"><div className="subtable-heading"><h3>Staff Members</h3><button className="text-button" onClick={addStaff}><Plus size={15} /> Add Staff</button></div><table><thead><tr><th className="row-number">#</th><th>Staff ID</th><th>Staff Name</th><th aria-label="Actions" /></tr></thead><tbody>
+            {newStaffDraft && renderStaffRow(newStaffDraft, 0)}
+            {setup.staff.map((person, i) => person.id === addingStaffId
+              ? null
+              : renderStaffRow(person, i + (newStaffDraft ? 1 : 0)))}
+          </tbody></table></div>
         </Accordion>
         <Accordion id="sections" number="03" title="Sections" description="Assign class advisors from the Staff Members list." icon={Users} count={getSectionCountLabel(sectionIds.length)} open={openSection === 'sections'} onToggle={toggle}>
           <div className="field-grid"><label className="field"><span>Number of Sections</span><input aria-label="Number of Sections" type="number" min={1} step={1} required value={sectionCountInput} onChange={(event) => {
