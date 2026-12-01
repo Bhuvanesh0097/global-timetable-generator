@@ -533,6 +533,7 @@
 .workspace-layout{width:100%;margin:0;padding:0 2.8vw 36px 0;grid-template-columns:minmax(190px,14.7vw) minmax(0,1fr);gap:2.5vw;align-items:stretch;min-height:calc(100vh - 48px)}
 .workspace-layout>.main-content{padding:24px 0 0}
 .saved-timetable-sidebar{position:static;align-self:stretch;height:auto;min-height:0;max-height:none;padding:20px 15px 14px;border:0;border-right:1px solid #1c3254;border-radius:0 8px 0 0;background:#243d65;color:#fff}
+.saved-timetable-sidebar-logo{display:block;width:min(100%,190px);max-height:44px;height:auto;object-fit:contain;align-self:center;margin:0 auto 13px}
 .saved-timetable-sidebar-heading{border-bottom-color:#ffffff40;padding:0 0 11px 10px}
 .saved-timetable-sidebar-heading h2{display:flex;align-items:center;gap:9px;color:#fff;font-size:14px}
 .saved-timetable-sidebar-heading h2 svg{flex:none}

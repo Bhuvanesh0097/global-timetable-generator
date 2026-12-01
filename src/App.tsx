@@ -1948,6 +1948,7 @@ function App() {
 
     <div className="workspace-layout">
       <aside className="saved-timetable-sidebar" aria-label="Saved Timetables">
+        <img className="saved-timetable-sidebar-logo" src="/schedwise-logo.png" alt="Schedwise" />
         <div className="saved-timetable-sidebar-heading">
           <h2><CalendarCheck size={17} aria-hidden="true" />Saved Timetables</h2>
           {savedNavigationLoading && <span aria-label="Loading saved timetables">…</span>}
