@@ -2045,7 +2045,7 @@ function App() {
               </nav>}
       </aside>
       <main className="main-content">
-      <div className="page-intro"><p className="eyebrow">ACADEMIC PLANNING</p><h1>College Timetable Generator</h1><div className="intro-college"><GraduationCap size={17} /> Manakula Vinayagar Institute of Technology</div></div>
+      <div className="page-intro"><p className="eyebrow">PLAN · ORGANIZE · EXCEL</p><h1>College Timetable Generator</h1><div className="intro-college"><GraduationCap size={17} /> Manakula Vinayagar Institute of Technology</div></div>
       <div className="section-list">
         <Accordion id="collegeTimings" number="00" title="COLLEGE TIMINGS" description="Configure the institution-wide working week and period timings." icon={Clock3} open={openSection === 'collegeTimings'} onToggle={toggle}>
           <CollegeTimingsPanel value={collegeTimings} onChange={updateCollegeTimings} />

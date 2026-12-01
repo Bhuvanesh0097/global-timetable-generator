@@ -557,6 +557,7 @@
 .saved-timetable-sidebar .saved-timetable-delete:hover:not(:disabled){border-color:#fff;background:#fff;color:#85343a}
 .workspace-layout>.main-content>.page-intro{position:relative;top:-12px;left:calc((2.8vw - max(190px, 14.7vw) - 2.5vw)/2);margin-bottom:24px}
 .eyebrow{font-size:12px;letter-spacing:.15em;margin-bottom:8px}
+.page-intro .eyebrow{color:#2674C8;font-weight:600}
 .section-list{gap:6px}
 .section-list>.accordion:first-child{margin-bottom:4px}
 .section-list>.accordion.is-open{margin-bottom:8px}
