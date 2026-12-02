@@ -8,13 +8,13 @@ export const teacherTimetablePeriods = Array.from({ length: 8 }, (_, index) => i
 export const teacherTimetableColumns = [
   { kind: 'period' as const, period: 1 },
   { kind: 'period' as const, period: 2 },
-  { kind: 'break' as const, label: 'Morning Break', time: '10:30 AM – 10:45 AM' },
+  { kind: 'break' as const, label: 'Morning Break', time: '10:30 am – 10:45 am' },
   { kind: 'period' as const, period: 3 },
   { kind: 'period' as const, period: 4 },
-  { kind: 'break' as const, label: 'Lunch', time: '12:25 PM – 1:10 PM' },
+  { kind: 'break' as const, label: 'Lunch', time: '12:25 pm – 1:10 pm' },
   { kind: 'period' as const, period: 5 },
   { kind: 'period' as const, period: 6 },
-  { kind: 'break' as const, label: 'Tea Break', time: '2:50 PM – 3:00 PM' },
+  { kind: 'break' as const, label: 'Tea Break', time: '2:50 pm – 3:00 pm' },
   { kind: 'period' as const, period: 7 },
   { kind: 'period' as const, period: 8 },
 ] as const

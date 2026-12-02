@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TimetableSetup } from './models'
 import type { GenericGeneratedSection, GenericWeekDay } from './generic-scheduling-model.ts'
-import { calculateCollegeTimings, getDefaultCollegeTimings, usesDefaultCollegeTimetableLayout } from './college-timings.ts'
+import { calculateCollegeTimings, formatCollegeClockTime, getDefaultCollegeTimings, usesDefaultCollegeTimetableLayout } from './college-timings.ts'
 import { buildTeacherTimetable, findTeacherTimetableClashes, getTeachersUsedInTimetable, teacherTimetableColumns } from './teacher-timetable'
 import { buildTeacherExportPayload, createTeacherExportXmp, embedTeacherMetadataInJpeg, embedTeacherMetadataInPng } from './teacher-export-metadata'
 
@@ -36,15 +36,11 @@ export function TeacherTimetableFeature({ setup, sections }: { setup: TimetableS
     : (() => {
       const derived = calculateCollegeTimings(timings)
       const breaksAfter = new Map(derived.breakTimings.map((entry) => [entry.afterPeriod, entry]))
-      const labelTime = (value: string) => {
-        const [hours, minutes] = value.split(':').map(Number)
-        return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`
-      }
       return derived.periodTimings.flatMap((period) => {
         const periodColumn = { kind: 'period' as const, period: period.period }
         const breakTiming = breaksAfter.get(period.period)
         return breakTiming
-          ? [periodColumn, { kind: 'break' as const, label: breakTiming.name, time: `${labelTime(breakTiming.startTime)} – ${labelTime(breakTiming.endTime)}` }]
+          ? [periodColumn, { kind: 'break' as const, label: breakTiming.name, time: `${formatCollegeClockTime(breakTiming.startTime)} – ${formatCollegeClockTime(breakTiming.endTime)}` }]
           : [periodColumn]
       })
     })()
@@ -183,7 +179,7 @@ export function TeacherTimetableFeature({ setup, sections }: { setup: TimetableS
           <div className="teacher-document-title">
             <h2>Teacher-wise Timetable</h2>
             <h3>{teacher.name}</h3>
-            <p>{setup.academic.academicYear} · {setup.academic.semester.split(' / ').at(-1)} · {setup.academic.year.split(' / ')[0]} Year · {setup.academic.department}</p>
+            <p>{setup.academic.academicYear} · {setup.academic.year.split(' / ')[0]} Year · {setup.academic.department}</p>
           </div>
           <div className="teacher-grid-wrap">
             <table className="teacher-grid">

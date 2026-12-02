@@ -9,9 +9,9 @@ export function formatSavedVersionTimestamp(timestamp: string): string {
     year: 'numeric',
   }).format(date)
   const timeLabel = new Intl.DateTimeFormat('en-US', {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-  }).format(date)
+  }).format(date).replace('AM', 'am').replace('PM', 'pm')
   return `${dateLabel}, ${timeLabel}`
 }

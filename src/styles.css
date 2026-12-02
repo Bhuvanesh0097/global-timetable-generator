@@ -877,3 +877,9 @@ body{background:#f1f6fc}
   .generate-button svg{width:23px;height:23px}
   .generate-area>p{font-size:12px;line-height:1.45}
 }
+
+/* Phase 6: align the semester-free academic fields and separate section cards. */
+.academic-details-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.section-grid{margin-top:14px}
+@media(max-width:800px){.academic-details-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.academic-details-grid{grid-template-columns:1fr}}

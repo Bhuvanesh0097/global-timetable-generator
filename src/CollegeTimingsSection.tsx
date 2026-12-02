@@ -1,5 +1,5 @@
 import type { CollegeBreakDefinition, CollegePeriodTiming, CollegeTimingMode, CollegeTimings } from './college-timings.ts'
-import { calculateCollegeTimings, collegeWeekdays, validateCollegeTimings } from './college-timings.ts'
+import { calculateCollegeTimings, collegeWeekdays, formatCollegeClockTime, validateCollegeTimings } from './college-timings.ts'
 
 interface CollegeTimingsPanelProps {
   value: CollegeTimings
@@ -220,7 +220,7 @@ export function CollegeTimingsPanel({ value, onChange }: CollegeTimingsPanelProp
       : <section className="rule-group">
           <div className="rule-group-heading"><span>Automatic Period Timings</span></div>
           {derived && <div className="table-wrap timing-table"><table><thead><tr><th>Period</th><th>Start</th><th>End</th></tr></thead><tbody>
-            {derived.periodTimings.map((period) => <tr key={period.period}><td>P{period.period}</td><td>{period.startTime}</td><td>{period.endTime}</td></tr>)}
+            {derived.periodTimings.map((period) => <tr key={period.period}><td>P{period.period}</td><td>{formatCollegeClockTime(period.startTime)}</td><td>{formatCollegeClockTime(period.endTime)}</td></tr>)}
           </tbody></table></div>}
         </section>}
 

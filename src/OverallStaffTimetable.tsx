@@ -222,7 +222,7 @@ export function OverallStaffTimetableFeature() {
           {clashes.length > 0 && <div className="teacher-clash-error overall-staff-clashes" role="alert">
             <strong>Conflicting saved assignments were found for this teacher.</strong>
             {clashes.map(({ day, period, assignments }) => <p key={`${day}-${period}`}>
-              {day} P{period}: {assignments.map((assignment) => `${assignment.department} · ${assignment.year} · ${assignment.semester} · Section ${assignment.sectionName} — ${subjectForWeek(assignment).abbreviation || subjectForWeek(assignment).name}`).join(' / ')}
+              {day} P{period}: {assignments.map((assignment) => `${assignment.department} · ${assignment.year} · Section ${assignment.sectionName} — ${subjectForWeek(assignment).abbreviation || subjectForWeek(assignment).name}`).join(' / ')}
             </p>)}
           </div>}
           {!hasAssignments && <p role="status">No active saved timetable assignments were found. Empty periods are shown as FREE.</p>}
@@ -242,7 +242,7 @@ export function OverallStaffTimetableFeature() {
                             <b>{subjectLabel(assignment)}</b>
                             <small>{subject.name}</small>
                             <small>Department: {assignment.department}</small>
-                            <small>Year: {assignment.year} · Semester: {assignment.semester}</small>
+                            <small>Year: {assignment.year}</small>
                             <small>Section: {assignment.sectionName}</small>
                             {assignment.cell.cellType === 'PLACEMENT' && <small>Placement{assignment.week === 'alternate' ? ' · alternate week' : ''}</small>}
                             {assignment.week === 'alternate' && assignment.cell.cellType !== 'PLACEMENT' && <small>Alternate week</small>}

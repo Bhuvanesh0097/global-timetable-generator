@@ -93,6 +93,15 @@ function minutesToTime(value: number): string {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 }
 
+/** Render a stored local HH:mm time as a 12-hour clock label without changing its value. */
+export function formatCollegeClockTime(value: string): string {
+  const match = value.match(/^([01]\d|2[0-3]):([0-5]\d)$/)
+  if (!match) return value
+  const hours = Number(match[1])
+  const suffix = hours < 12 ? 'am' : 'pm'
+  return `${hours % 12 || 12}:${match[2]} ${suffix}`
+}
+
 function cloneCollegeTimings(value: CollegeTimings): CollegeTimings {
   return {
     ...value,

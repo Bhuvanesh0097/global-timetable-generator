@@ -27,10 +27,6 @@ const yearOptions = [
   { value: 'II / 2nd Year', label: '2nd Year' },
   { value: 'III / 3rd Year', label: '3rd Year' },
 ]
-const semesterOptions = [
-  { value: 'V / 5th Semester', label: 'Odd' },
-  { value: 'VI / 6th Semester', label: 'Even' },
-]
 interface AcademicConfigurationSelection {
   department: string
   year: string
@@ -106,7 +102,10 @@ function formatNotificationTime(createdAt: string, now: number): string {
   if (elapsedMinutes < 60) return `${elapsedMinutes} minute${elapsedMinutes === 1 ? '' : 's'} ago`
   const elapsedHours = Math.floor(elapsedMinutes / 60)
   if (elapsedHours < 24) return `${elapsedHours} hour${elapsedHours === 1 ? '' : 's'} ago`
-  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(createdAtMs))
+  const label = new Intl.DateTimeFormat('en-US', {
+    day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+  }).format(new Date(createdAtMs))
+  return label.replace('AM', 'am').replace('PM', 'pm')
 }
 
 function MobileNotificationIcon({ type }: { type: MobileNotificationType }) {
@@ -553,8 +552,6 @@ function OfficialTimetable({ setup, generatedSection, onElement }: { setup: Time
   const subjectRows = getTimetableSubjectRows(setup, sectionId, generatedSection)
   const { days, rows } = buildOfficialTimetableGrid(setup.collegeTimings)
   const documentSizing = getDocumentSizing(subjectRows.length, 0, days.length)
-  const semesterNumber = setup.academic.semester.split(' / ')[0]
-  const semesterKind = ['I', 'III', 'V', 'VII'].includes(semesterNumber) ? 'ODD' : 'EVEN'
   const departmentName = setup.academic.department === 'CSE' ? 'Computer Science & Engineering' : setup.academic.department === 'RA' ? 'Robotics and Automation' : setup.academic.department
   return <article
     className="official-timetable"
@@ -574,9 +571,9 @@ function OfficialTimetable({ setup, generatedSection, onElement }: { setup: Time
       <p>Affiliated to Pondicherry University, Approved by AICTE, New Delhi<br />Accredited by NBA (B.Tech.-CSE, EC, EEE &amp; ME) &amp; NAAC ‘A’ Grade<br />Kalitheerthalkuppam, Puducherry – 605 107</p>
     </header>
     <div className="official-title">
-      <h2>Time Table ({setup.academic.academicYear} {semesterKind} Semester)</h2>
+      <h2>Time Table ({setup.academic.academicYear})</h2>
       <h3>{setup.academic.year.split(' / ')[0]} YEAR</h3>
-      <h3>Department of {departmentName} ({semesterNumber} Semester) SECTION – {sectionId}</h3>
+      <h3>Department of {departmentName} SECTION – {sectionId}</h3>
       <p>Class Advisor: {advisor?.name ?? 'Select class advisor in Sections'}</p>
     </div>
     <div className="official-grid-wrap">
@@ -1122,11 +1119,6 @@ interface SavedTimetableSectionNode {
   versions: SavedTimetableNavigationEntry[]
 }
 
-interface SavedTimetableSemesterNode {
-  name: string
-  academicYears: SavedTimetableAcademicYearNode[]
-}
-
 interface SavedTimetableAcademicYearNode {
   name: string
   sections: SavedTimetableSectionNode[]
@@ -1134,7 +1126,7 @@ interface SavedTimetableAcademicYearNode {
 
 interface SavedTimetableYearNode {
   name: string
-  semesters: SavedTimetableSemesterNode[]
+  academicYears: SavedTimetableAcademicYearNode[]
 }
 
 interface SavedTimetableDepartmentNode {
@@ -1142,10 +1134,9 @@ interface SavedTimetableDepartmentNode {
   years: SavedTimetableYearNode[]
 }
 
-type SavedTimetableSectionsByAcademicYear = Map<string, SavedTimetableNavigationEntry[]>
-type SavedTimetableAcademicYears = Map<string, SavedTimetableSectionsByAcademicYear>
-type SavedTimetableSemesters = Map<string, SavedTimetableAcademicYears>
-type SavedTimetableYears = Map<string, SavedTimetableSemesters>
+type SavedTimetableSections = Map<string, SavedTimetableNavigationEntry[]>
+type SavedTimetableAcademicYears = Map<string, SavedTimetableSections>
+type SavedTimetableYears = Map<string, SavedTimetableAcademicYears>
 type SavedTimetableDepartments = Map<string, SavedTimetableYears>
 
 function buildSavedTimetableTree(entries: SavedTimetableNavigationEntry[]): SavedTimetableDepartmentNode[] {
@@ -1153,33 +1144,58 @@ function buildSavedTimetableTree(entries: SavedTimetableNavigationEntry[]): Save
   for (const entry of entries) {
     let years = departments.get(entry.department)
     if (!years) departments.set(entry.department, years = new Map())
-    let semesters = years.get(entry.year)
-    if (!semesters) years.set(entry.year, semesters = new Map())
-    let sections = semesters.get(entry.semester)
-    if (!sections) semesters.set(entry.semester, sections = new Map())
-    let sectionYears = sections.get(entry.academicYear)
-    if (!sectionYears) sections.set(entry.academicYear, sectionYears = new Map())
-    let versions = sectionYears.get(entry.sectionName)
-    if (!versions) sectionYears.set(entry.sectionName, versions = [])
+    let academicYears = years.get(entry.year)
+    if (!academicYears) years.set(entry.year, academicYears = new Map())
+    let sections = academicYears.get(entry.academicYear)
+    if (!sections) academicYears.set(entry.academicYear, sections = new Map())
+    let versions = sections.get(entry.sectionName)
+    if (!versions) sections.set(entry.sectionName, versions = [])
     if (!versions.some((version) => version.versionId === entry.versionId)) versions.push(entry)
   }
   const byName = <T extends { name: string },>(left: T, right: T) => left.name.localeCompare(right.name, undefined, { numeric: true })
   return [...departments].map(([name, years]) => ({
     name,
-    years: [...years].map(([yearName, semesters]) => ({
+    years: [...years].map(([yearName, academicYears]) => ({
       name: yearName,
-      semesters: [...semesters].map(([semesterName, sections]) => ({
-      name: semesterName,
-        academicYears: [...sections].map(([academicYear, academicYearSections]) => ({
-          name: academicYear,
-          sections: [...academicYearSections].map(([sectionName, versions]) => ({
-            name: sectionName,
-            versions: versions.sort((left, right) => right.versionNumber - left.versionNumber || right.createdAt.localeCompare(left.createdAt)),
-          })).sort(byName),
+      academicYears: [...academicYears].map(([academicYear, academicYearSections]) => ({
+        name: academicYear,
+        sections: [...academicYearSections].map(([sectionName, versions]) => ({
+          name: sectionName,
+          versions: versions.sort((left, right) => right.versionNumber - left.versionNumber || right.createdAt.localeCompare(left.createdAt)),
         })).sort(byName),
       })).sort(byName),
     })).sort(byName),
   })).sort(byName)
+}
+
+function savedVersionDisplayLabel(version: SavedTimetableNavigationEntry, siblings: SavedTimetableNavigationEntry[]): string {
+  const hasMatchingVersionNumber = siblings.some((candidate) => candidate.versionNumber === version.versionNumber && candidate.versionId !== version.versionId)
+  return hasMatchingVersionNumber
+    ? `Version ${version.versionNumber} · ${formatSavedVersionTimestamp(version.createdAt)} · ${version.versionId.slice(0, 8)}`
+    : `Version ${version.versionNumber}`
+}
+
+function resolveInternalSemester(
+  department: string,
+  year: string,
+  current: AcademicConfigurationSelection,
+  configurations: Record<string, TimetableSetup>,
+  savedTimetables: SavedTimetableNavigationEntry[],
+): string {
+  const configuredSemesters = [...new Set(Object.values(configurations)
+    .filter((configuration) => configuration.academic.department === department
+      && configuration.academic.year === year && configuration.academic.academicYear === academicYearLabel)
+    .map((configuration) => configuration.academic.semester))]
+  if (configuredSemesters.includes(current.semester)) return current.semester
+  if (configuredSemesters.length === 1) return configuredSemesters[0]
+
+  const latestSaved = savedTimetables
+    .filter((entry) => entry.department === department && entry.year === year && entry.academicYear === academicYearLabel)
+    .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))[0]
+  if (latestSaved) return latestSaved.semester
+
+  // Keep the active legacy identity if this department/year has no stored identity yet.
+  return current.semester
 }
 
 function App() {
@@ -1383,7 +1399,14 @@ function App() {
   const updateSelection = (patch: Partial<AcademicConfigurationSelection>) => {
     savedOpenRequestRef.current += 1
     setOpeningVersion(false)
-    setSelection((current) => ({ ...current, ...patch }))
+    setSelection((current) => {
+      const next = { ...current, ...patch }
+      if (patch.semester !== undefined || (patch.department === undefined && patch.year === undefined)) return next
+      return {
+        ...next,
+        semester: resolveInternalSemester(next.department, next.year, current, configurations, savedTimetableNavigation),
+      }
+    })
     setGenerationResult(null)
     setGenerationId(null)
     setGenerationJobId(null)
@@ -1483,6 +1506,13 @@ function App() {
   useEffect(() => {
     void refreshSavedTimetableNavigation()
   }, [])
+
+  useEffect(() => {
+    setSelection((current) => {
+      const semester = resolveInternalSemester(current.department, current.year, current, configurations, savedTimetableNavigation)
+      return semester === current.semester ? current : { ...current, semester }
+    })
+  }, [configurations, savedTimetableNavigation])
 
   const savedTimetableTree = buildSavedTimetableTree(savedTimetableNavigation)
   const mobileSavedDepartmentIds = [
@@ -2342,9 +2372,7 @@ function App() {
                 ><GraduationCap size={21} strokeWidth={1.8} className="saved-timetable-department-icon" aria-hidden="true" />{department.name}<ChevronRight size={18} className={`saved-timetable-department-indicator${expanded ? ' expanded' : ''}`} aria-hidden="true" /></button>
                 {expanded && <ul>{department.years.map((year) => <li key={year.name}>
                   <span className="saved-timetable-tree-label">{year.name}</span>
-                  <ul>{year.semesters.map((semester) => <li key={semester.name}>
-                    <span className="saved-timetable-tree-label">{semester.name}</span>
-                    <ul>{semester.academicYears.map((academicYear) => <li key={academicYear.name}>
+                  <ul>{year.academicYears.map((academicYear) => <li key={academicYear.name}>
                       <span className="saved-timetable-tree-label saved-timetable-academic-year">{academicYear.name}</span>
                       <ul>{academicYear.sections.map((section) => <li key={section.name}>
                         <span className="saved-timetable-tree-label saved-timetable-section">Section {section.name}</span>
@@ -2358,21 +2386,20 @@ function App() {
                             onClick={() => void openSavedTimetableVersion(version.versionId)}
                           >
                             {version.status === 'LOCKED' && <LockKeyhole size={11} aria-hidden="true" />}
-                            <span>Version {version.versionNumber}</span>
+                            <span>{savedVersionDisplayLabel(version, section.versions)}</span>
                             <span className={`saved-timetable-status ${version.status.toLowerCase()}`}>{version.status}</span>
                           </button>
                           <button
                             type="button"
                             className="saved-timetable-delete"
-                            aria-label={`Delete Version ${version.versionNumber}`}
-                            title={version.status === 'LOCKED' ? 'Unlock this version before deleting it.' : `Delete Version ${version.versionNumber}`}
+                            aria-label={`Delete ${savedVersionDisplayLabel(version, section.versions)}`}
+                            title={version.status === 'LOCKED' ? 'Unlock this version before deleting it.' : `Delete ${savedVersionDisplayLabel(version, section.versions)}`}
                             disabled={version.status !== 'SAVED' || openingVersion || deletingVersionId !== null}
                             onClick={() => void deleteSavedVersion(version)}
                           >Delete</button>
                         </li>)}</ul>
                       </li>)}</ul>
                     </li>)}</ul>
-                  </li>)}</ul>
                   </li>)}</ul>}
                 </li>
               })}
@@ -2401,11 +2428,11 @@ function App() {
       <ChevronDown size={19} className={expanded ? 'expanded' : ''} aria-hidden="true" />
     </button>
   }
-  const renderMobileSavedVersion = (version: SavedTimetableNavigationEntry) => <div className="mobile-saved-version-row" key={version.versionId}>
+  const renderMobileSavedVersion = (version: SavedTimetableNavigationEntry, siblings: SavedTimetableNavigationEntry[]) => <div className="mobile-saved-version-row" key={version.versionId}>
     <button type="button" className={`mobile-saved-version-open${openedSavedVersionId === version.versionId ? ' active' : ''}`} aria-pressed={openedSavedVersionId === version.versionId} disabled={openingVersion} onClick={() => void openMobileSavedVersion(version.versionId)}>
-      <FileText size={19} aria-hidden="true" /><span>Version {version.versionNumber}</span><span className={`mobile-saved-status ${version.status.toLowerCase()}`}>{version.status}</span>
+      <FileText size={19} aria-hidden="true" /><span>{savedVersionDisplayLabel(version, siblings)}</span><span className={`mobile-saved-status ${version.status.toLowerCase()}`}>{version.status}</span>
     </button>
-    <button type="button" className="mobile-saved-delete" aria-label={`Delete Version ${version.versionNumber}`} title={version.status === 'LOCKED' ? 'Unlock this version before deleting it.' : `Delete Version ${version.versionNumber}`} disabled={version.status !== 'SAVED' || openingVersion || deletingVersionId !== null} onClick={() => void deleteSavedVersion(version)}>Delete</button>
+    <button type="button" className="mobile-saved-delete" aria-label={`Delete ${savedVersionDisplayLabel(version, siblings)}`} title={version.status === 'LOCKED' ? 'Unlock this version before deleting it.' : `Delete ${savedVersionDisplayLabel(version, siblings)}`} disabled={version.status !== 'SAVED' || openingVersion || deletingVersionId !== null} onClick={() => void deleteSavedVersion(version)}>Delete</button>
   </div>
   const renderMobileSavedDepartmentHierarchy = (department: SavedTimetableDepartmentNode | null) => {
     if (!department || department.years.length === 0) return <div className="mobile-saved-empty-state"><BookOpen size={29} aria-hidden="true" /><p>No saved timetables yet.</p></div>
@@ -2416,25 +2443,17 @@ function App() {
         return <div className="mobile-saved-hierarchy-node" key={yearKey}>
           {mobileHierarchyToggle(yearKey, year.name, <Users size={19} aria-hidden="true" />)}
           {mobileExpandedSavedNodes[yearKey] && <div className="mobile-saved-hierarchy-children">
-            {year.semesters.map((semester) => {
-              const semesterKey = mobileSavedHierarchyKey(department.name, year.name, semester.name)
-              return <div className="mobile-saved-hierarchy-node" key={semesterKey}>
-                {mobileHierarchyToggle(semesterKey, semester.name, <CalendarDays size={18} aria-hidden="true" />)}
-                {mobileExpandedSavedNodes[semesterKey] && <div className="mobile-saved-hierarchy-children">
-                  {semester.academicYears.map((academicYear) => {
-                    const academicYearKey = mobileSavedHierarchyKey(department.name, year.name, semester.name, academicYear.name)
-                    return <div className="mobile-saved-hierarchy-node" key={academicYearKey}>
-                      {mobileHierarchyToggle(academicYearKey, academicYear.name, <CalendarCheck size={18} aria-hidden="true" />)}
-                      {mobileExpandedSavedNodes[academicYearKey] && <div className="mobile-saved-hierarchy-children">
-                        {academicYear.sections.map((section) => {
-                          const sectionKey = mobileSavedHierarchyKey(department.name, year.name, semester.name, academicYear.name, section.name)
-                          return <div className="mobile-saved-hierarchy-node" key={sectionKey}>
-                            {mobileHierarchyToggle(sectionKey, `Section ${section.name}`, <Users size={18} aria-hidden="true" />)}
-                            {mobileExpandedSavedNodes[sectionKey] && <div className="mobile-saved-versions">
-                              {section.versions.map(renderMobileSavedVersion)}
-                            </div>}
-                          </div>
-                        })}
+            {year.academicYears.map((academicYear) => {
+              const academicYearKey = mobileSavedHierarchyKey(department.name, year.name, academicYear.name)
+              return <div className="mobile-saved-hierarchy-node" key={academicYearKey}>
+                {mobileHierarchyToggle(academicYearKey, academicYear.name, <CalendarCheck size={18} aria-hidden="true" />)}
+                {mobileExpandedSavedNodes[academicYearKey] && <div className="mobile-saved-hierarchy-children">
+                  {academicYear.sections.map((section) => {
+                    const sectionKey = mobileSavedHierarchyKey(department.name, year.name, academicYear.name, section.name)
+                    return <div className="mobile-saved-hierarchy-node" key={sectionKey}>
+                      {mobileHierarchyToggle(sectionKey, `Section ${section.name}`, <Users size={18} aria-hidden="true" />)}
+                      {mobileExpandedSavedNodes[sectionKey] && <div className="mobile-saved-versions">
+                        {section.versions.map((version) => renderMobileSavedVersion(version, section.versions))}
                       </div>}
                     </div>
                   })}
@@ -2472,13 +2491,15 @@ function App() {
       {recentSavedTimetables.map((entry) => {
         const createdAt = Date.parse(entry.createdAt)
         const savedDateLabel = Number.isFinite(createdAt) ? formatSavedVersionTimestamp(entry.createdAt) : 'Saved time unavailable'
+        const relatedVersions = recentSavedTimetables.filter((candidate) => candidate.department === entry.department
+          && candidate.year === entry.year && candidate.academicYear === entry.academicYear && candidate.sectionName === entry.sectionName)
         return <button type="button" className="mobile-recent-timetable-card" key={entry.versionId} disabled={openingVersion} onClick={() => void openMobileSavedVersion(entry.versionId)}>
           <span className="mobile-saved-department-icon"><GraduationCap size={24} aria-hidden="true" /></span>
           <span className="mobile-recent-timetable-copy">
             <strong>{entry.department}</strong>
             <small>{teacherExportDepartmentNames[entry.department] ?? entry.department}</small>
-            <span className="mobile-recent-metadata"><CalendarDays size={15} aria-hidden="true" />{entry.year} <i /> {entry.semester} <i /> {entry.academicYear}</span>
-            <span className="mobile-recent-metadata"><Users size={15} aria-hidden="true" />Section {entry.sectionName} <i /> Version {entry.versionNumber}</span>
+            <span className="mobile-recent-metadata"><CalendarDays size={15} aria-hidden="true" />{entry.year} <i /> {entry.academicYear}</span>
+            <span className="mobile-recent-metadata"><Users size={15} aria-hidden="true" />Section {entry.sectionName} <i /> {savedVersionDisplayLabel(entry, relatedVersions)}</span>
             <span className="mobile-recent-metadata saved-time"><Clock3 size={15} aria-hidden="true" />{savedDateLabel}</span>
           </span>
           <span className={`mobile-saved-status ${entry.status.toLowerCase()}`}>{entry.status}</span>
@@ -2550,9 +2571,8 @@ function App() {
             <Field label="Department" value={selection.department} choices={departments.map((department) => ({ value: department, label: department }))} onChange={(department) => updateSelection({ department })} />
             <label className="field"><span>Academic Year</span><input value={academicYearLabel} readOnly /></label>
             <Field label="Year" value={selection.year} choices={yearOptions} onChange={(year) => updateSelection({ year })} />
-            <Field label="Semester" value={selection.semester} choices={semesterOptions} onChange={(semester) => updateSelection({ semester })} />
           </div>
-          {!hasConfiguration && <p className="configuration-status-note" role="status">No academic configuration has been saved for {selection.department} · {yearOptions.find(({ value }) => value === selection.year)?.label} · {semesterOptions.find(({ value }) => value === selection.semester)?.label}. Input areas start blank; add the academic data for this selection to enable generation.</p>}
+          {!hasConfiguration && <p className="configuration-status-note" role="status">No academic configuration has been saved for {selection.department} · {yearOptions.find(({ value }) => value === selection.year)?.label}. Input areas start blank; add the academic data for this selection to enable generation.</p>}
         </Accordion>
         <Accordion id="staff" number="02" title="Staff Members" description="Add and manage the teaching staff for this timetable." icon={Users} count={`${setup.staff.length} staff`} open={openSection === 'staff'} onToggle={toggle}>
           {staffAssignmentError && <p className="validation-error" role="alert">{staffAssignmentError}</p>}
