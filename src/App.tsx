@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, Bell, BookOpen, CalendarCheck, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clock3, FileText, History, LockKeyhole,
-  FlaskConical, GraduationCap, Plus, Settings2, Sparkles, Star, Trash2, Users, X,
+  ArrowLeft, Bell, BookOpen, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, CircleCheck, CircleX, Clock3, FileText, History, LockKeyhole,
+  FlaskConical, GraduationCap, Plus, Save, Settings2, Sparkles, Star, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import type { CoreSubject, LabAssignment, LabDefinition, OtherSubject, Section, SectionName, SectionSubjectAssignment, SpecialActivity, SpecialActivityAssignment, StaffMember, TimetableSetup, WeekDay } from './models'
 import type { GeneratedSection, ScheduledCell } from './scheduler'
@@ -43,6 +43,77 @@ const mobileSavedDepartmentOrder = ['AIML', 'CSE', 'EEE', 'IOT', 'MECH', 'RA']
 
 function mobileSavedHierarchyKey(...parts: string[]): string {
   return JSON.stringify(parts)
+}
+
+type MobileNotificationType = 'generated' | 'saved' | 'workload' | 'failed'
+interface MobileNotification {
+  id: string
+  type: MobileNotificationType
+  title: string
+  description: string
+  createdAt: string
+  read: boolean
+}
+
+const mobileNotificationStorageKey = 'schedwise:mobile-notifications:v1'
+const workloadReminderNotificationId = 'workload-reminder'
+
+function isMobileNotification(value: unknown): value is MobileNotification {
+  if (typeof value !== 'object' || value === null) return false
+  const candidate = value as Record<string, unknown>
+  return typeof candidate.id === 'string'
+    && ['generated', 'saved', 'workload', 'failed'].includes(String(candidate.type))
+    && typeof candidate.title === 'string'
+    && typeof candidate.description === 'string'
+    && typeof candidate.createdAt === 'string'
+    && Number.isFinite(Date.parse(candidate.createdAt))
+    && typeof candidate.read === 'boolean'
+}
+
+function readMobileNotifications(): MobileNotification[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const stored = window.localStorage.getItem(mobileNotificationStorageKey)
+    if (!stored) return []
+    const parsed: unknown = JSON.parse(stored)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(isMobileNotification).sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+  } catch {
+    return []
+  }
+}
+
+function persistMobileNotifications(notifications: MobileNotification[]) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(mobileNotificationStorageKey, JSON.stringify(notifications))
+  } catch {
+    // Keep the in-memory notification centre usable when browser storage is unavailable.
+  }
+}
+
+function notificationEventId(type: Exclude<MobileNotificationType, 'workload'>, eventId?: string): string {
+  const id = eventId || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return `${type}:${id}`
+}
+
+function formatNotificationTime(createdAt: string, now: number): string {
+  const createdAtMs = Date.parse(createdAt)
+  if (!Number.isFinite(createdAtMs)) return 'Time unavailable'
+  const elapsedMs = Math.max(0, now - createdAtMs)
+  if (elapsedMs < 60_000) return 'Just now'
+  const elapsedMinutes = Math.floor(elapsedMs / 60_000)
+  if (elapsedMinutes < 60) return `${elapsedMinutes} minute${elapsedMinutes === 1 ? '' : 's'} ago`
+  const elapsedHours = Math.floor(elapsedMinutes / 60)
+  if (elapsedHours < 24) return `${elapsedHours} hour${elapsedHours === 1 ? '' : 's'} ago`
+  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(createdAtMs))
+}
+
+function MobileNotificationIcon({ type }: { type: MobileNotificationType }) {
+  if (type === 'generated') return <CircleCheck size={27} aria-hidden="true" />
+  if (type === 'saved') return <Save size={26} aria-hidden="true" />
+  if (type === 'workload') return <TriangleAlert size={27} aria-hidden="true" />
+  return <CircleX size={27} aria-hidden="true" />
 }
 
 function uniqueStaffMembers(members: StaffMember[]): StaffMember[] {
@@ -1115,6 +1186,9 @@ function App() {
   const mobileSavedTimetablesButtonRef = useRef<HTMLButtonElement>(null)
   const mobileSavedSheetRef = useRef<HTMLElement>(null)
   const mobileSavedSheetCloseRef = useRef<HTMLButtonElement>(null)
+  const mobileNotificationsButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileNotificationSheetRef = useRef<HTMLElement>(null)
+  const mobileNotificationSheetCloseRef = useRef<HTMLButtonElement>(null)
   const [selection, setSelection] = useState<AcademicConfigurationSelection>({
     department: 'CSE', year: 'III / 3rd Year', semester: 'V / 5th Semester',
   })
@@ -1329,10 +1403,15 @@ function App() {
   const [savedVersions, setSavedVersions] = useState<SavedTimetableVersionSummary[]>([])
   const [savedTimetableNavigation, setSavedTimetableNavigation] = useState<SavedTimetableNavigationEntry[]>([])
   const [expandedSavedDepartments, setExpandedSavedDepartments] = useState<Record<string, boolean>>({})
-  const [savedTimetablesOpen, setSavedTimetablesOpen] = useState(false)
+  const [activeMobileSheet, setActiveMobileSheet] = useState<'saved' | 'notifications' | null>(null)
+  const savedTimetablesOpen = activeMobileSheet === 'saved'
+  const notificationsOpen = activeMobileSheet === 'notifications'
   const [mobileSavedTab, setMobileSavedTab] = useState<'department' | 'recent'>('department')
   const [mobileSavedDepartment, setMobileSavedDepartment] = useState<string | null>(null)
   const [mobileExpandedSavedNodes, setMobileExpandedSavedNodes] = useState<Record<string, boolean>>({})
+  const [mobileNotifications, setMobileNotifications] = useState<MobileNotification[]>(readMobileNotifications)
+  const [mobileNotificationNow, setMobileNotificationNow] = useState(() => Date.now())
+  const unreadMobileNotificationCount = mobileNotifications.reduce((count, notification) => count + (notification.read ? 0 : 1), 0)
   const [savedNavigationLoading, setSavedNavigationLoading] = useState(false)
   const [savedNavigationError, setSavedNavigationError] = useState<string | null>(null)
   const [openedSavedVersionId, setOpenedSavedVersionId] = useState<string | null>(null)
@@ -1355,14 +1434,32 @@ function App() {
     setMobileSavedTab('department')
     setMobileSavedDepartment(null)
     setMobileExpandedSavedNodes({})
-    setSavedTimetablesOpen(true)
+    setActiveMobileSheet('saved')
   }
-  const closeMobileSavedTimetables = () => {
-    setSavedTimetablesOpen(false)
+  const closeMobileSavedTimetables = useCallback(() => {
+    setActiveMobileSheet((current) => current === 'saved' ? null : current)
     setMobileSavedTab('department')
     setMobileSavedDepartment(null)
     setMobileExpandedSavedNodes({})
-  }
+  }, [])
+  const openMobileNotifications = () => setActiveMobileSheet('notifications')
+  const closeMobileNotifications = useCallback(() => setActiveMobileSheet((current) => current === 'notifications' ? null : current), [])
+  const toggleMobileNotificationRead = (id: string) => setMobileNotifications((current) => current.map((notification) => (
+    notification.id === id ? { ...notification, read: !notification.read } : notification
+  )))
+  const markAllMobileNotificationsRead = () => setMobileNotifications((current) => (
+    current.some((notification) => !notification.read)
+      ? current.map((notification) => notification.read ? notification : { ...notification, read: true })
+      : current
+  ))
+  const addMobileNotifications = (incoming: MobileNotification[]) => setMobileNotifications((current) => {
+    if (incoming.length === 0) return current
+    const byId = new Map(current.map((notification) => [notification.id, notification]))
+    for (const notification of incoming) {
+      if (!byId.has(notification.id)) byId.set(notification.id, notification)
+    }
+    return [...byId.values()].sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+  })
 
   const refreshSavedTimetableNavigation = async () => {
     setSavedNavigationLoading(true)
@@ -1403,7 +1500,7 @@ function App() {
     : null
 
   useEffect(() => {
-    if (!savedTimetablesOpen) return
+    if (!activeMobileSheet) return
     const body = document.body
     const scrollY = window.scrollY
     const originalBodyStyles = {
@@ -1422,15 +1519,20 @@ function App() {
     body.style.width = '100%'
     body.style.overflow = 'hidden'
 
-    const focusFrame = window.requestAnimationFrame(() => mobileSavedSheetCloseRef.current?.focus())
+    const isNotificationsSheet = activeMobileSheet === 'notifications'
+    const sheetRef = isNotificationsSheet ? mobileNotificationSheetRef : mobileSavedSheetRef
+    const closeButtonRef = isNotificationsSheet ? mobileNotificationSheetCloseRef : mobileSavedSheetCloseRef
+    const returnFocus = isNotificationsSheet ? mobileNotificationsButtonRef : mobileSavedTimetablesButtonRef
+    const closeSheet = isNotificationsSheet ? closeMobileNotifications : closeMobileSavedTimetables
+    const focusFrame = window.requestAnimationFrame(() => closeButtonRef.current?.focus())
     const handleSheetKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        closeMobileSavedTimetables()
+        closeSheet()
         return
       }
       if (event.key !== 'Tab') return
-      const sheet = mobileSavedSheetRef.current
+      const sheet = sheetRef.current
       if (!sheet) return
       const focusableElements = Array.from(sheet.querySelectorAll<HTMLElement>(
         'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
@@ -1450,7 +1552,7 @@ function App() {
       }
     }
     const handleViewportChange = (event: MediaQueryListEvent) => {
-      if (!event.matches) closeMobileSavedTimetables()
+      if (!event.matches) closeSheet()
     }
     document.addEventListener('keydown', handleSheetKeyDown)
     mobileViewport.addEventListener('change', handleViewportChange)
@@ -1466,9 +1568,49 @@ function App() {
       body.style.width = originalBodyStyles.width
       body.style.overflow = originalBodyStyles.overflow
       window.scrollTo(0, scrollY)
-      mobileSavedTimetablesButtonRef.current?.focus()
+      returnFocus.current?.focus()
     }
-  }, [savedTimetablesOpen])
+  }, [activeMobileSheet, closeMobileNotifications, closeMobileSavedTimetables])
+
+  useEffect(() => {
+    persistMobileNotifications(mobileNotifications)
+  }, [mobileNotifications])
+
+  useEffect(() => {
+    if (genericWorkload === weeklyTimetableCapacity) {
+      setMobileNotifications((current) => {
+        const next = current.filter((notification) => notification.id !== workloadReminderNotificationId)
+        return next.length === current.length ? current : next
+      })
+      return
+    }
+    const shortfall = weeklyTimetableCapacity - genericWorkload
+    const isShortfall = shortfall > 0
+    const title = isShortfall ? 'Incomplete workload' : 'Workload exceeds capacity'
+    const description = isShortfall
+      ? `${genericWorkload} of ${weeklyTimetableCapacity} weekly periods configured. Add ${shortfall} more ${shortfall === 1 ? 'period' : 'periods'}.`
+      : `${genericWorkload} of ${weeklyTimetableCapacity} weekly periods configured. Remove ${Math.abs(shortfall)} ${Math.abs(shortfall) === 1 ? 'period' : 'periods'}.`
+    setMobileNotifications((current) => {
+      const existing = current.find((notification) => notification.id === workloadReminderNotificationId)
+      if (existing?.title === title && existing.description === description) return current
+      const reminder: MobileNotification = {
+        id: workloadReminderNotificationId,
+        type: 'workload',
+        title,
+        description,
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+        read: existing?.read ?? false,
+      }
+      return [...current.filter((notification) => notification.id !== workloadReminderNotificationId), reminder]
+        .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+    })
+  }, [genericWorkload, weeklyTimetableCapacity])
+
+  useEffect(() => {
+    if (!notificationsOpen) return
+    const timer = window.setInterval(() => setMobileNotificationNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [notificationsOpen])
 
   useEffect(() => {
     let current = true
@@ -1867,6 +2009,31 @@ function App() {
       setGenerationId(crypto.randomUUID())
     }
     setGenerationResult(result)
+    const occurredAt = new Date().toISOString()
+    if (result.ok && resultAccepted) {
+      const yearLabel = yearOptions.find((option) => option.value === selection.year)?.label ?? selection.year
+      const generatedSections = result.sections.map((section) => `Section ${section.sectionId}`).join(', ')
+      addMobileNotifications([{
+        id: notificationEventId('generated', generationJobId),
+        type: 'generated',
+        title: 'Timetable generated successfully',
+        description: `${selection.department} · ${yearLabel} · ${generatedSections}`,
+        createdAt: occurredAt,
+        read: false,
+      }])
+    } else {
+      const failureDescription = result.ok
+        ? 'The scheduler returned an incomplete timetable. Review the configuration and try again.'
+        : result.message
+      addMobileNotifications([{
+        id: notificationEventId('failed', generationJobId),
+        type: 'failed',
+        title: 'Timetable generation unsuccessful',
+        description: failureDescription.slice(0, 220),
+        createdAt: occurredAt,
+        read: false,
+      }])
+    }
     console.info(JSON.stringify({
       event: 'FRONTEND_RESULT_VALIDATED',
       jobId: generationJobId,
@@ -1918,6 +2085,23 @@ function App() {
         setupSnapshot,
         validation: completeGeneration.validation,
       })
+      const savedVersionId = typeof saved.savedVersion.versionId === 'string' ? saved.savedVersion.versionId : null
+      const savedEntry = (savedVersionId
+        ? saved.timetableVersions.find((version) => version.versionId === savedVersionId)
+        : undefined) ?? saved.timetableVersions
+        .filter((version) => version.generationId === saved.generationId)
+        .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))[0]
+      const savedYearLabel = yearOptions.find((option) => option.value === selection.year)?.label ?? selection.year
+      addMobileNotifications([{
+        id: notificationEventId('saved', savedEntry?.versionId ?? saved.generationId),
+        type: 'saved',
+        title: 'Timetable saved',
+        description: savedEntry
+          ? `${savedEntry.department} · Section ${savedEntry.sectionName} · Version ${savedEntry.versionNumber}`
+          : `${selection.department} · ${savedYearLabel} · Version saved`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      }])
       if (academicConfigurationKey(selectionRef.current) !== selectionKey) return
       setSavedVersions(saved.timetableVersions)
       setSelectedSavedVersionId(saved.timetableVersions.find((version) => version.generationId === saved.generationId)?.versionId
@@ -2268,12 +2452,15 @@ function App() {
       })}
     </div>
   }
-  return <div className="app-shell" aria-hidden={savedTimetablesOpen ? true : undefined}>
+  return <div className="app-shell" aria-hidden={activeMobileSheet ? true : undefined}>
     <header className="topbar">
       <img className="college-banner desktop-college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" />
       <div className="mobile-header-brand">
         <img className="mobile-schedwise-logo" src="/schedwise-logo.png" alt="Schedwise" />
-        <span className="mobile-notification-bell" aria-hidden="true"><Bell size={25} strokeWidth={2} /></span>
+        <button ref={mobileNotificationsButtonRef} className="mobile-notification-button" type="button" aria-label={unreadMobileNotificationCount > 0 ? `Notifications, ${unreadMobileNotificationCount} unread` : 'Notifications'} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls="mobile-notifications-dialog" onClick={openMobileNotifications}>
+          <Bell size={25} strokeWidth={2} aria-hidden="true" />
+          {unreadMobileNotificationCount > 0 && <span className="mobile-notification-unread-dot" aria-hidden="true" />}
+        </button>
       </div>
     </header>
     <div className="mobile-college-banner-wrap"><img className="mobile-college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" /></div>
@@ -2470,6 +2657,36 @@ function App() {
                 </>
               : renderMobileSavedDepartmentList()
             : renderMobileRecentTimetables()}
+        </div>
+      </section>
+    </div>, document.body)}
+    {notificationsOpen && createPortal(<div className="mobile-saved-sheet-layer mobile-notification-sheet-layer">
+      <button type="button" className="mobile-saved-sheet-backdrop" aria-label="Close Notifications dialog" tabIndex={-1} onClick={closeMobileNotifications} />
+      <section ref={mobileNotificationSheetRef} id="mobile-notifications-dialog" className="mobile-saved-sheet mobile-notification-sheet" role="dialog" aria-modal="true" aria-labelledby="mobile-notification-sheet-title" tabIndex={-1}>
+        <div className="mobile-saved-sheet-handle-area" aria-hidden="true"><span /></div>
+        <header className="mobile-saved-sheet-header mobile-notification-sheet-header">
+          <span className="mobile-saved-sheet-heading-icon"><Bell size={28} aria-hidden="true" /></span>
+          <h2 id="mobile-notification-sheet-title">Notifications</h2>
+          <button ref={mobileNotificationSheetCloseRef} type="button" className="mobile-saved-sheet-close" aria-label="Close Notifications" onClick={closeMobileNotifications}><X size={27} aria-hidden="true" /></button>
+        </header>
+        <div className="mobile-notification-toolbar">
+          <span role="status">{unreadMobileNotificationCount} unread</span>
+          <button type="button" onClick={markAllMobileNotificationsRead} disabled={unreadMobileNotificationCount === 0}>
+            <Check size={19} aria-hidden="true" />Mark all as read
+          </button>
+        </div>
+        <div className="mobile-notification-list" role="region" aria-label="Notification history" tabIndex={0}>
+          {mobileNotifications.length === 0
+            ? <div className="mobile-notification-empty-state"><Bell size={30} aria-hidden="true" /><p>You're all caught up.</p></div>
+            : mobileNotifications.map((notification) => <article key={notification.id} className={`mobile-notification-card ${notification.type}${notification.read ? ' read' : ' unread'}`}>
+                <span className="mobile-notification-icon"><MobileNotificationIcon type={notification.type} /></span>
+                <span className="mobile-notification-copy">
+                  <strong>{notification.title}</strong>
+                  <span>{notification.description}</span>
+                  <time dateTime={notification.createdAt}>{formatNotificationTime(notification.createdAt, mobileNotificationNow)}</time>
+                </span>
+                <button type="button" className={`mobile-notification-mark-read${notification.read ? ' is-read' : ''}`} aria-label={`Mark ${notification.title} as ${notification.read ? 'unread' : 'read'}`} onClick={() => toggleMobileNotificationRead(notification.id)}><span /></button>
+              </article>)}
         </div>
       </section>
     </div>, document.body)}
