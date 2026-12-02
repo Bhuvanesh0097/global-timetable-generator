@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import {
-  Bell, BookOpen, CalendarCheck, ChevronDown, ChevronRight, ChevronUp, Clock3, LockKeyhole,
-  FlaskConical, GraduationCap, Plus, Settings2, Sparkles, Star, Trash2, Users,
+  ArrowLeft, Bell, BookOpen, CalendarCheck, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Clock3, FileText, History, LockKeyhole,
+  FlaskConical, GraduationCap, Plus, Settings2, Sparkles, Star, Trash2, Users, X,
 } from 'lucide-react'
 import type { CoreSubject, LabAssignment, LabDefinition, OtherSubject, Section, SectionName, SectionSubjectAssignment, SpecialActivity, SpecialActivityAssignment, StaffMember, TimetableSetup, WeekDay } from './models'
 import type { GeneratedSection, ScheduledCell } from './scheduler'
@@ -14,6 +15,7 @@ import { getGenerateTimetableLabel, getSectionCountLabel, getSectionIds, initial
 import { globalStaffMaster } from './staff-identities'
 import { TeacherSelector } from './TeacherSelector'
 import { formatSavedVersionTimestamp } from './saved-version-display'
+import { teacherExportDepartmentNames } from './teacher-export-metadata'
 import { CollegeTimingsPanel } from './CollegeTimingsSection'
 import { getDefaultCollegeTimings, usesDefaultCollegeTimetableLayout } from './college-timings.ts'
 import { buildOfficialTimetableGrid, getOfficialGridDayRowHeight, timetableRows } from './official-timetable-grid.ts'
@@ -37,6 +39,11 @@ interface AcademicConfigurationSelection {
 const academicConfigurationKey = ({ department, year, semester }: AcademicConfigurationSelection) => `${department}|${year}|${semester}`
 const weekDays: WeekDay[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const academicYearLabel = '2026 - 2027'
+const mobileSavedDepartmentOrder = ['AIML', 'CSE', 'EEE', 'IOT', 'MECH', 'RA']
+
+function mobileSavedHierarchyKey(...parts: string[]): string {
+  return JSON.stringify(parts)
+}
 
 function uniqueStaffMembers(members: StaffMember[]): StaffMember[] {
   const byId = new Map<string, StaffMember>()
@@ -1105,6 +1112,9 @@ function buildSavedTimetableTree(entries: SavedTimetableNavigationEntry[]): Save
 }
 
 function App() {
+  const mobileSavedTimetablesButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileSavedSheetRef = useRef<HTMLElement>(null)
+  const mobileSavedSheetCloseRef = useRef<HTMLButtonElement>(null)
   const [selection, setSelection] = useState<AcademicConfigurationSelection>({
     department: 'CSE', year: 'III / 3rd Year', semester: 'V / 5th Semester',
   })
@@ -1320,6 +1330,9 @@ function App() {
   const [savedTimetableNavigation, setSavedTimetableNavigation] = useState<SavedTimetableNavigationEntry[]>([])
   const [expandedSavedDepartments, setExpandedSavedDepartments] = useState<Record<string, boolean>>({})
   const [savedTimetablesOpen, setSavedTimetablesOpen] = useState(false)
+  const [mobileSavedTab, setMobileSavedTab] = useState<'department' | 'recent'>('department')
+  const [mobileSavedDepartment, setMobileSavedDepartment] = useState<string | null>(null)
+  const [mobileExpandedSavedNodes, setMobileExpandedSavedNodes] = useState<Record<string, boolean>>({})
   const [savedNavigationLoading, setSavedNavigationLoading] = useState(false)
   const [savedNavigationError, setSavedNavigationError] = useState<string | null>(null)
   const [openedSavedVersionId, setOpenedSavedVersionId] = useState<string | null>(null)
@@ -1337,6 +1350,19 @@ function App() {
   const [staffAssignmentError, setStaffAssignmentError] = useState<string | null>(null)
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null)
   const [addingStaffId, setAddingStaffId] = useState<string | null>(null)
+
+  const openMobileSavedTimetables = () => {
+    setMobileSavedTab('department')
+    setMobileSavedDepartment(null)
+    setMobileExpandedSavedNodes({})
+    setSavedTimetablesOpen(true)
+  }
+  const closeMobileSavedTimetables = () => {
+    setSavedTimetablesOpen(false)
+    setMobileSavedTab('department')
+    setMobileSavedDepartment(null)
+    setMobileExpandedSavedNodes({})
+  }
 
   const refreshSavedTimetableNavigation = async () => {
     setSavedNavigationLoading(true)
@@ -1358,6 +1384,91 @@ function App() {
   }, [])
 
   const savedTimetableTree = buildSavedTimetableTree(savedTimetableNavigation)
+  const mobileSavedDepartmentIds = [
+    ...mobileSavedDepartmentOrder,
+    ...savedTimetableTree.map(({ name }) => name).filter((name) => !mobileSavedDepartmentOrder.includes(name)),
+  ]
+  const recentSavedTimetables = [...savedTimetableNavigation].sort((left, right) => {
+    const leftTimestamp = Date.parse(left.createdAt)
+    const rightTimestamp = Date.parse(right.createdAt)
+    const leftValid = Number.isFinite(leftTimestamp)
+    const rightValid = Number.isFinite(rightTimestamp)
+    if (leftValid && rightValid) return rightTimestamp - leftTimestamp
+    if (leftValid) return -1
+    if (rightValid) return 1
+    return 0
+  })
+  const selectedMobileSavedDepartment = mobileSavedDepartment
+    ? savedTimetableTree.find(({ name }) => name === mobileSavedDepartment) ?? null
+    : null
+
+  useEffect(() => {
+    if (!savedTimetablesOpen) return
+    const body = document.body
+    const scrollY = window.scrollY
+    const originalBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    }
+    const mobileViewport = window.matchMedia('(max-width: 767px)')
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.left = '0'
+    body.style.right = '0'
+    body.style.width = '100%'
+    body.style.overflow = 'hidden'
+
+    const focusFrame = window.requestAnimationFrame(() => mobileSavedSheetCloseRef.current?.focus())
+    const handleSheetKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeMobileSavedTimetables()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const sheet = mobileSavedSheetRef.current
+      if (!sheet) return
+      const focusableElements = Array.from(sheet.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ))
+      if (focusableElements.length === 0) {
+        event.preventDefault()
+        sheet.focus()
+        return
+      }
+      const activeIndex = focusableElements.indexOf(document.activeElement as HTMLElement)
+      if (event.shiftKey && activeIndex <= 0) {
+        event.preventDefault()
+        focusableElements[focusableElements.length - 1].focus()
+      } else if (!event.shiftKey && (activeIndex === focusableElements.length - 1 || activeIndex < 0)) {
+        event.preventDefault()
+        focusableElements[0].focus()
+      }
+    }
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) closeMobileSavedTimetables()
+    }
+    document.addEventListener('keydown', handleSheetKeyDown)
+    mobileViewport.addEventListener('change', handleViewportChange)
+
+    return () => {
+      window.cancelAnimationFrame(focusFrame)
+      document.removeEventListener('keydown', handleSheetKeyDown)
+      mobileViewport.removeEventListener('change', handleViewportChange)
+      body.style.position = originalBodyStyles.position
+      body.style.top = originalBodyStyles.top
+      body.style.left = originalBodyStyles.left
+      body.style.right = originalBodyStyles.right
+      body.style.width = originalBodyStyles.width
+      body.style.overflow = originalBodyStyles.overflow
+      window.scrollTo(0, scrollY)
+      mobileSavedTimetablesButtonRef.current?.focus()
+    }
+  }, [savedTimetablesOpen])
 
   useEffect(() => {
     let current = true
@@ -2049,7 +2160,115 @@ function App() {
             </ul>
           </nav>}
   </>;
-  return <div className="app-shell">
+  const openMobileSavedVersion = async (versionId: string) => {
+    closeMobileSavedTimetables()
+    await openSavedTimetableVersion(versionId)
+  }
+  const chooseMobileSavedTab = (tab: 'department' | 'recent') => {
+    setMobileSavedTab(tab)
+    setMobileSavedDepartment(null)
+  }
+  const handleMobileSavedTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const nextTab = mobileSavedTab === 'department' ? 'recent' : 'department'
+    chooseMobileSavedTab(nextTab)
+    window.requestAnimationFrame(() => document.getElementById(`mobile-saved-tab-${nextTab}`)?.focus())
+  }
+  const mobileHierarchyToggle = (key: string, label: string, icon: React.ReactNode) => {
+    const expanded = Boolean(mobileExpandedSavedNodes[key])
+    return <button type="button" className="mobile-saved-hierarchy-toggle" aria-expanded={expanded} onClick={() => setMobileExpandedSavedNodes((current) => ({ ...current, [key]: !current[key] }))}>
+      <span className="mobile-saved-hierarchy-icon">{icon}</span><span className="mobile-saved-hierarchy-label">{label}</span>
+      <ChevronDown size={19} className={expanded ? 'expanded' : ''} aria-hidden="true" />
+    </button>
+  }
+  const renderMobileSavedVersion = (version: SavedTimetableNavigationEntry) => <div className="mobile-saved-version-row" key={version.versionId}>
+    <button type="button" className={`mobile-saved-version-open${openedSavedVersionId === version.versionId ? ' active' : ''}`} aria-pressed={openedSavedVersionId === version.versionId} disabled={openingVersion} onClick={() => void openMobileSavedVersion(version.versionId)}>
+      <FileText size={19} aria-hidden="true" /><span>Version {version.versionNumber}</span><span className={`mobile-saved-status ${version.status.toLowerCase()}`}>{version.status}</span>
+    </button>
+    <button type="button" className="mobile-saved-delete" aria-label={`Delete Version ${version.versionNumber}`} title={version.status === 'LOCKED' ? 'Unlock this version before deleting it.' : `Delete Version ${version.versionNumber}`} disabled={version.status !== 'SAVED' || openingVersion || deletingVersionId !== null} onClick={() => void deleteSavedVersion(version)}>Delete</button>
+  </div>
+  const renderMobileSavedDepartmentHierarchy = (department: SavedTimetableDepartmentNode | null) => {
+    if (!department || department.years.length === 0) return <div className="mobile-saved-empty-state"><BookOpen size={29} aria-hidden="true" /><p>No saved timetables yet.</p></div>
+
+    return <div className="mobile-saved-hierarchy">
+      {department.years.map((year) => {
+        const yearKey = mobileSavedHierarchyKey(department.name, year.name)
+        return <div className="mobile-saved-hierarchy-node" key={yearKey}>
+          {mobileHierarchyToggle(yearKey, year.name, <Users size={19} aria-hidden="true" />)}
+          {mobileExpandedSavedNodes[yearKey] && <div className="mobile-saved-hierarchy-children">
+            {year.semesters.map((semester) => {
+              const semesterKey = mobileSavedHierarchyKey(department.name, year.name, semester.name)
+              return <div className="mobile-saved-hierarchy-node" key={semesterKey}>
+                {mobileHierarchyToggle(semesterKey, semester.name, <CalendarDays size={18} aria-hidden="true" />)}
+                {mobileExpandedSavedNodes[semesterKey] && <div className="mobile-saved-hierarchy-children">
+                  {semester.academicYears.map((academicYear) => {
+                    const academicYearKey = mobileSavedHierarchyKey(department.name, year.name, semester.name, academicYear.name)
+                    return <div className="mobile-saved-hierarchy-node" key={academicYearKey}>
+                      {mobileHierarchyToggle(academicYearKey, academicYear.name, <CalendarCheck size={18} aria-hidden="true" />)}
+                      {mobileExpandedSavedNodes[academicYearKey] && <div className="mobile-saved-hierarchy-children">
+                        {academicYear.sections.map((section) => {
+                          const sectionKey = mobileSavedHierarchyKey(department.name, year.name, semester.name, academicYear.name, section.name)
+                          return <div className="mobile-saved-hierarchy-node" key={sectionKey}>
+                            {mobileHierarchyToggle(sectionKey, `Section ${section.name}`, <Users size={18} aria-hidden="true" />)}
+                            {mobileExpandedSavedNodes[sectionKey] && <div className="mobile-saved-versions">
+                              {section.versions.map(renderMobileSavedVersion)}
+                            </div>}
+                          </div>
+                        })}
+                      </div>}
+                    </div>
+                  })}
+                </div>}
+              </div>
+            })}
+          </div>}
+        </div>
+      })}
+    </div>
+  }
+  const renderMobileSavedDepartmentList = () => {
+    if (savedNavigationLoading) return <div className="mobile-saved-message" role="status">Loading saved timetables…</div>
+    if (savedNavigationError) return <div className="mobile-saved-message error" role="alert">{savedNavigationError}</div>
+    return <div className="mobile-saved-department-list">
+      {mobileSavedDepartmentIds.map((departmentId) => {
+        const timetableCount = savedTimetableNavigation.filter((entry) => entry.department === departmentId).length
+        return <button type="button" className="mobile-saved-department-card" key={departmentId} onClick={() => {
+          setMobileSavedDepartment(departmentId)
+          window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.mobile-saved-sheet-back')?.focus())
+        }}>
+          <span className="mobile-saved-department-icon"><GraduationCap size={25} aria-hidden="true" /></span>
+          <span className="mobile-saved-department-copy"><strong>{departmentId}</strong><small>{teacherExportDepartmentNames[departmentId] ?? departmentId}</small></span>
+          <span className="mobile-saved-count">{timetableCount} {timetableCount === 1 ? 'timetable' : 'timetables'}</span>
+          <ChevronRight size={21} aria-hidden="true" />
+        </button>
+      })}
+    </div>
+  }
+  const renderMobileRecentTimetables = () => {
+    if (savedNavigationLoading) return <div className="mobile-saved-message" role="status">Loading saved timetables…</div>
+    if (savedNavigationError) return <div className="mobile-saved-message error" role="alert">{savedNavigationError}</div>
+    if (recentSavedTimetables.length === 0) return <div className="mobile-saved-empty-state"><History size={29} aria-hidden="true" /><p>No saved timetables yet.</p></div>
+    return <div className="mobile-recent-timetable-list">
+      {recentSavedTimetables.map((entry) => {
+        const createdAt = Date.parse(entry.createdAt)
+        const savedDateLabel = Number.isFinite(createdAt) ? formatSavedVersionTimestamp(entry.createdAt) : 'Saved time unavailable'
+        return <button type="button" className="mobile-recent-timetable-card" key={entry.versionId} disabled={openingVersion} onClick={() => void openMobileSavedVersion(entry.versionId)}>
+          <span className="mobile-saved-department-icon"><GraduationCap size={24} aria-hidden="true" /></span>
+          <span className="mobile-recent-timetable-copy">
+            <strong>{entry.department}</strong>
+            <small>{teacherExportDepartmentNames[entry.department] ?? entry.department}</small>
+            <span className="mobile-recent-metadata"><CalendarDays size={15} aria-hidden="true" />{entry.year} <i /> {entry.semester} <i /> {entry.academicYear}</span>
+            <span className="mobile-recent-metadata"><Users size={15} aria-hidden="true" />Section {entry.sectionName} <i /> Version {entry.versionNumber}</span>
+            <span className="mobile-recent-metadata saved-time"><Clock3 size={15} aria-hidden="true" />{savedDateLabel}</span>
+          </span>
+          <span className={`mobile-saved-status ${entry.status.toLowerCase()}`}>{entry.status}</span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
+      })}
+    </div>
+  }
+  return <div className="app-shell" aria-hidden={savedTimetablesOpen ? true : undefined}>
     <header className="topbar">
       <img className="college-banner desktop-college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" />
       <div className="mobile-header-brand">
@@ -2065,12 +2284,9 @@ function App() {
       </aside>
       <main className="main-content">
       <div className="page-intro"><p className="eyebrow">PLAN · ORGANIZE · EXCEL</p><h1>College Timetable Generator</h1><div className="intro-college"><GraduationCap size={17} /> Manakula Vinayagar Institute of Technology</div></div>
-      <button className="mobile-saved-timetables-button" type="button" aria-expanded={savedTimetablesOpen} aria-controls="mobile-saved-timetable-panel" onClick={() => setSavedTimetablesOpen((open) => !open)}>
+      <button ref={mobileSavedTimetablesButtonRef} className="mobile-saved-timetables-button" type="button" aria-haspopup="dialog" aria-expanded={savedTimetablesOpen} aria-controls="mobile-saved-timetables-dialog" onClick={openMobileSavedTimetables}>
         <CalendarCheck size={26} aria-hidden="true" /><span>Saved Timetables</span><ChevronRight size={24} aria-hidden="true" />
       </button>
-      {savedTimetablesOpen && <aside id="mobile-saved-timetable-panel" className="saved-timetable-sidebar mobile-saved-timetable-sidebar" aria-label="Saved Timetables">
-        {renderSavedTimetableContent()}
-      </aside>}
       <h2 className="mobile-configuration-title">Timetable Configuration</h2>
       <div className="section-list">
         <Accordion id="collegeTimings" number="00" title="COLLEGE TIMINGS" description="Configure the institution-wide working week and period timings." icon={Clock3} open={openSection === 'collegeTimings'} onToggle={toggle}>
@@ -2216,6 +2432,47 @@ function App() {
       </main>
     </div>
     <footer className="footer"><span>© {new Date().getFullYear()} Manakula Vinayagar Institute of Technology, Puducherry</span><span>College Timetable Generator <i /> {selection.department} Department</span></footer>
+    {savedTimetablesOpen && createPortal(<div className="mobile-saved-sheet-layer">
+      <button type="button" className="mobile-saved-sheet-backdrop" aria-label="Close Saved Timetables dialog" tabIndex={-1} onClick={closeMobileSavedTimetables} />
+      <section ref={mobileSavedSheetRef} id="mobile-saved-timetables-dialog" className="mobile-saved-sheet" role="dialog" aria-modal="true" aria-labelledby="mobile-saved-sheet-title" tabIndex={-1}>
+        <div className="mobile-saved-sheet-handle-area" aria-hidden="true"><span /></div>
+        <header className="mobile-saved-sheet-header">
+          {mobileSavedDepartment
+            ? <button type="button" className="mobile-saved-sheet-back" aria-label="Back to departments" onClick={() => {
+                setMobileSavedDepartment(null)
+                window.requestAnimationFrame(() => document.getElementById('mobile-saved-tab-department')?.focus())
+              }}><ArrowLeft size={25} aria-hidden="true" /></button>
+            : <span className="mobile-saved-sheet-heading-icon"><CalendarCheck size={28} aria-hidden="true" /></span>}
+          <h2 id="mobile-saved-sheet-title">Saved Timetables</h2>
+          <button ref={mobileSavedSheetCloseRef} type="button" className="mobile-saved-sheet-close" aria-label="Close Saved Timetables" onClick={closeMobileSavedTimetables}><X size={27} aria-hidden="true" /></button>
+        </header>
+        <div className="mobile-saved-sheet-tabs" role="tablist" aria-label="Saved timetable views">
+          <button id="mobile-saved-tab-department" type="button" role="tab" aria-selected={mobileSavedTab === 'department'} aria-controls="mobile-saved-tabpanel" tabIndex={mobileSavedTab === 'department' ? 0 : -1} className={mobileSavedTab === 'department' ? 'active' : ''} onClick={() => chooseMobileSavedTab('department')} onKeyDown={handleMobileSavedTabKeyDown}>
+            <GraduationCap size={22} aria-hidden="true" />By Department
+          </button>
+          <button id="mobile-saved-tab-recent" type="button" role="tab" aria-selected={mobileSavedTab === 'recent'} aria-controls="mobile-saved-tabpanel" tabIndex={mobileSavedTab === 'recent' ? 0 : -1} className={mobileSavedTab === 'recent' ? 'active' : ''} onClick={() => chooseMobileSavedTab('recent')} onKeyDown={handleMobileSavedTabKeyDown}>
+            <History size={22} aria-hidden="true" />Recent (All)
+          </button>
+        </div>
+        <div id="mobile-saved-tabpanel" className="mobile-saved-sheet-content" role="tabpanel" aria-labelledby={`mobile-saved-tab-${mobileSavedTab}`} tabIndex={0}>
+          {mobileSavedTab === 'department'
+            ? mobileSavedDepartment
+              ? <>
+                  <div className="mobile-selected-department-heading">
+                    <span className="mobile-saved-department-icon"><GraduationCap size={25} aria-hidden="true" /></span>
+                    <span><strong>{mobileSavedDepartment}</strong><small>{teacherExportDepartmentNames[mobileSavedDepartment] ?? mobileSavedDepartment}</small></span>
+                  </div>
+                  {savedNavigationLoading
+                    ? <div className="mobile-saved-message" role="status">Loading saved timetables…</div>
+                    : savedNavigationError
+                      ? <div className="mobile-saved-message error" role="alert">{savedNavigationError}</div>
+                      : renderMobileSavedDepartmentHierarchy(selectedMobileSavedDepartment)}
+                </>
+              : renderMobileSavedDepartmentList()
+            : renderMobileRecentTimetables()}
+        </div>
+      </section>
+    </div>, document.body)}
   </div>
 }
 
