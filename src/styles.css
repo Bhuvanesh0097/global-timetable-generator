@@ -586,3 +586,84 @@ body{background:#f1f6fc}
   .workspace-layout{width:calc(100% - 28px);gap:12px;padding:12px 0 24px}
   .saved-timetable-sidebar{max-height:205px}
 }
+
+/* Phase 1 mobile dashboard presentation. */
+.mobile-header-brand,.mobile-college-banner-wrap,.mobile-saved-timetables-button,.mobile-configuration-title,.overall-workload-summary{display:none}
+@media(max-width:767px){
+  html,body,#root{min-width:320px;max-width:100%;overflow-x:hidden}
+  body{background:#f1f6fc}
+  .app-shell{overflow-x:hidden}
+  .topbar{position:relative;width:100%;height:70px;padding:0 16px;justify-content:center;background:#0a315b;border:0;box-shadow:0 3px 10px rgba(5,30,58,.16)}
+  .desktop-college-banner{display:none}
+  .mobile-header-brand{position:relative;display:flex;width:100%;height:100%;align-items:center;justify-content:center;pointer-events:none}
+  .mobile-schedwise-logo{display:block;width:min(224px,calc(100% - 76px));height:49px;object-fit:contain}
+  .mobile-notification-bell{position:absolute;top:50%;right:4px;display:grid;place-items:center;width:40px;height:40px;transform:translateY(-50%);color:#fff}
+  .mobile-college-banner-wrap{display:flex;min-height:81px;align-items:center;justify-content:center;width:100%;padding:5px 14px;background:radial-gradient(ellipse 53% 120% at 0% 0%,#dbeaff 0 57%,transparent 58%),radial-gradient(ellipse 53% 120% at 100% 0%,#dbeaff 0 57%,transparent 58%),linear-gradient(180deg,#f8fbff,#fff 58%,#edf5ff)}
+  .mobile-college-banner{display:block;width:min(100%,420px);height:auto;max-height:84px;object-fit:contain}
+  .workspace-layout{display:grid;width:100%;max-width:100%;margin:0;padding:0 16px 24px;grid-template-columns:minmax(0,1fr);gap:0;align-items:start;min-height:0}
+  .workspace-layout>.main-content{width:100%;min-width:0;margin:0;padding:0}
+  .desktop-saved-timetable-sidebar{display:none}
+  .workspace-layout>.main-content>.page-intro{position:static;top:auto;left:auto;margin:4px auto 18px;padding:4px 0 0;text-align:center}
+  .page-intro .eyebrow{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 7px;color:#1765c3;font-size:11px;font-weight:800;letter-spacing:.16em;white-space:nowrap}
+  .page-intro .eyebrow::before,.page-intro .eyebrow::after{content:"";display:block;width:clamp(28px,9vw,54px);height:1px;background:#1765c3}
+  .page-intro h1{max-width:100%;margin:0 auto;color:#0d294d;font-size:clamp(25px,7.5vw,36px);line-height:1.08;letter-spacing:-.045em;text-wrap:balance}
+  .intro-college{justify-content:center;gap:6px;margin-top:6px;color:#53657f;font-size:12px;line-height:1.35}
+  .intro-college svg{width:18px;height:18px;flex:none;color:#075ec5}
+  .mobile-saved-timetables-button{width:100%;min-height:60px;display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:0 18px;border:0;border-radius:14px;background:linear-gradient(100deg,#123c68,#174977);box-shadow:0 5px 12px rgba(24,62,103,.15);color:#fff;text-align:left;font-size:17px;font-weight:750}
+  .mobile-saved-timetables-button svg:first-child{flex:none}
+  .mobile-saved-timetables-button span{flex:1}
+  .mobile-saved-timetables-button svg:last-child{flex:none;transition:transform .15s ease}
+  .mobile-saved-timetables-button[aria-expanded="true"] svg:last-child{transform:rotate(90deg)}
+  .mobile-saved-timetable-sidebar{display:flex;position:static;align-self:auto;width:100%;height:auto;min-height:0;max-height:none;margin:-7px 0 17px;padding:14px;border:0;border-radius:13px;background:#243d65;color:#fff;box-shadow:0 4px 12px rgba(24,62,103,.14)}
+  .mobile-saved-timetable-sidebar .saved-timetable-sidebar-logo{display:none}
+  .mobile-saved-timetable-sidebar .saved-timetable-sidebar-heading{padding:0 0 10px;border-bottom-color:#ffffff40}
+  .mobile-saved-timetable-sidebar .saved-timetable-sidebar-heading h2{display:flex;align-items:center;gap:8px;color:#fff;font-size:14px}
+  .mobile-saved-timetable-sidebar .saved-timetable-tree{flex:initial;max-height:280px;overflow:auto;-webkit-overflow-scrolling:touch;font-size:12px}
+  .mobile-saved-timetable-sidebar .saved-timetable-tree-label{color:#e7f0ff}
+  .mobile-saved-timetable-sidebar .saved-timetable-department{color:#fff;font-size:13px}
+  .mobile-saved-timetable-sidebar .saved-timetable-version{min-height:34px;color:#fff;font-size:11px}
+  .mobile-configuration-title{display:block;margin:0 0 10px;color:#0d294d;font-size:21px;font-weight:800;letter-spacing:-.035em;line-height:1.2}
+  .section-list{gap:5px}
+  .section-list>.accordion:first-child{margin-bottom:0}
+  .section-list>.accordion.is-open{margin-bottom:7px}
+  .accordion{border:1px solid #e2ebf6;border-radius:13px;background:#fff;box-shadow:0 3px 8px rgba(33,72,121,.07)}
+  .accordion.is-open{border-color:#c9ddf5;box-shadow:0 3px 9px rgba(33,72,121,.09)}
+  .accordion-heading,.section-list>.accordion:first-child .accordion-heading,.accordion.is-open .accordion-heading{display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto 18px;align-items:center;gap:8px;min-height:72px;padding:8px 10px}
+  .section-icon{width:40px;height:40px;border-radius:10px;background:#eaf3fe;color:#0965cb}
+  .section-icon svg{width:23px;height:23px}
+  .section-number{width:30px;height:30px;background:#e8f2ff;color:#102c50;font-size:12px}
+  .section-copy{gap:3px}
+  .section-title{color:#101d3a;font-size:13px;font-weight:800;line-height:1.15}
+  .section-description{color:#4d5f79;font-size:10.5px;line-height:1.22}
+  .section-count{max-width:82px;margin:0;padding:5px 8px;border-radius:999px;background:#e5f0ff;color:#16365e;font-size:10px;line-height:1.15;text-align:center;white-space:normal}
+  .chevron{color:#14365e}
+  .chevron svg{width:19px;height:19px}
+  .accordion-panel{padding:12px 10px 13px}
+  .field-grid,.academic-details-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 10px}
+  .field input,.field select,.table-wrap input,.table-wrap select{min-width:0;max-width:100%}
+  .table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .section-grid{grid-template-columns:1fr}
+  .info-note,.generation-note{align-items:flex-start;gap:8px;padding:10px;font-size:11px;overflow-wrap:anywhere}
+  .overall-workload-summary{display:block;margin:14px 0 12px;padding:14px 15px;border:1px solid #c9ddf6;border-radius:15px;background:linear-gradient(115deg,#f7fbff,#edf5ff);color:#102b50}
+  .overall-workload-label{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
+  .overall-workload-label strong{font-size:14px;font-weight:800;color:#102b50}
+  .overall-workload-track{width:100%;height:10px;margin-top:12px;overflow:hidden;border-radius:999px;background:#d6e5f7}
+  .overall-workload-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2479db,#0759c6);transition:width .2s ease}
+  .generate-area{padding:12px 0 4px;text-align:center}
+  .generate-button{width:100%;min-width:0;height:62px;padding:0 14px;border:0;border-radius:15px;background:linear-gradient(100deg,#0753bd,#075dc8);box-shadow:0 4px 11px rgba(5,80,184,.2);font-size:clamp(15px,4.5vw,20px)}
+  .generate-area>p{font-size:11px;line-height:1.4}
+  .timetable-version-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .footer{padding:14px 16px;flex-direction:column;align-items:flex-start;gap:6px}
+  .preview-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:380px){
+  .workspace-layout{padding-right:12px;padding-left:12px}
+  .section-count{max-width:70px;padding:4px 6px;font-size:9px}
+  .accordion-heading,.section-list>.accordion:first-child .accordion-heading,.accordion.is-open .accordion-heading{grid-template-columns:36px 28px minmax(0,1fr) auto 16px;gap:6px;padding-right:8px;padding-left:8px}
+  .section-icon{width:36px;height:36px}
+  .section-number{width:28px;height:28px;font-size:11px}
+  .section-title{font-size:12px}
+  .section-description{font-size:10px}
+  .page-intro h1{font-size:clamp(24px,7.6vw,29px)}
+  .mobile-saved-timetables-button{font-size:16px}
+}

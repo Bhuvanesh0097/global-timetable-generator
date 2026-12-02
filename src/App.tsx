@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
-  BookOpen, CalendarCheck, ChevronDown, ChevronRight, ChevronUp, Clock3, LockKeyhole,
+  Bell, BookOpen, CalendarCheck, ChevronDown, ChevronRight, ChevronUp, Clock3, LockKeyhole,
   FlaskConical, GraduationCap, Plus, Settings2, Sparkles, Star, Trash2, Users,
 } from 'lucide-react'
 import type { CoreSubject, LabAssignment, LabDefinition, OtherSubject, Section, SectionName, SectionSubjectAssignment, SpecialActivity, SpecialActivityAssignment, StaffMember, TimetableSetup, WeekDay } from './models'
@@ -140,6 +140,17 @@ function ConfiguredWorkloadSummary({ configured, required }: { configured: numbe
     <div className="info-note"><span className="info-mark">i</span><span>Configured Workload: <strong>{configured} / {required}</strong></span></div>
     {issue && <p className="validation-error" role="alert">{issue}</p>}
   </>
+}
+
+function OverallConfiguredWorkloadSummary({ configured, required }: { configured: number; required: number }) {
+  const progress = required > 0 ? Math.min(100, Math.max(0, (configured / required) * 100)) : 0
+  const current = Math.min(Math.max(0, configured), required)
+  return <section className="overall-workload-summary" aria-label="Configured workload summary">
+    <div className="overall-workload-label"><span className="info-mark" aria-hidden="true">i</span><span>Configured Workload: <strong>{configured} / {required}</strong></span></div>
+    <div className="overall-workload-track" role="progressbar" aria-label="Configured weekly workload" aria-valuemin={0} aria-valuemax={required || 1} aria-valuenow={current}>
+      <span style={{ width: `${progress}%` }} />
+    </div>
+  </section>
 }
 
 type SectionKey = 'collegeTimings' | 'academic' | 'staff' | 'sections' | 'coreSubjects' | 'otherSubjects' | 'labs' | 'specialActivities' | 'rules'
@@ -1308,6 +1319,7 @@ function App() {
   const [savedVersions, setSavedVersions] = useState<SavedTimetableVersionSummary[]>([])
   const [savedTimetableNavigation, setSavedTimetableNavigation] = useState<SavedTimetableNavigationEntry[]>([])
   const [expandedSavedDepartments, setExpandedSavedDepartments] = useState<Record<string, boolean>>({})
+  const [savedTimetablesOpen, setSavedTimetablesOpen] = useState(false)
   const [savedNavigationLoading, setSavedNavigationLoading] = useState(false)
   const [savedNavigationError, setSavedNavigationError] = useState<string | null>(null)
   const [openedSavedVersionId, setOpenedSavedVersionId] = useState<string | null>(null)
@@ -1978,74 +1990,88 @@ function App() {
         <button className="icon-button danger" aria-label={`Delete ${person.name || 'staff member'}`} onClick={() => removeStaff(person.id)}><Trash2 size={15} /></button>
       </div></td></tr>
   }
-  return <div className="app-shell">
-    <header className="topbar">
-      <img className="college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" />
-    </header>
-
-    <div className="workspace-layout">
-      <aside className="saved-timetable-sidebar" aria-label="Saved Timetables">
-        <img className="saved-timetable-sidebar-logo" src="/schedwise-logo.png" alt="Schedwise" />
-        <div className="saved-timetable-sidebar-heading">
-          <h2><CalendarCheck size={17} aria-hidden="true" />Saved Timetables</h2>
-          {savedNavigationLoading && <span aria-label="Loading saved timetables">…</span>}
-        </div>
-        {savedNavigationError
-          ? <p className="saved-timetable-sidebar-message" role="alert">{savedNavigationError}</p>
-          : savedTimetableTree.length === 0
-            ? <p className="saved-timetable-sidebar-message">{savedNavigationLoading ? 'Loading…' : 'No saved timetables'}</p>
-            : <nav className="saved-timetable-tree" aria-label="Saved timetable versions">
-                <ul>
-                  {savedTimetableTree.map((department) => {
-                    const expanded = Boolean(expandedSavedDepartments[department.name])
-                    return <li key={department.name}>
-                    <button
-                      type="button"
-                      className="saved-timetable-tree-label saved-timetable-department saved-timetable-department-toggle"
-                      aria-expanded={expanded}
-                      onClick={() => setExpandedSavedDepartments((current) => ({ ...current, [department.name]: !current[department.name] }))}
-                    ><GraduationCap size={21} strokeWidth={1.8} className="saved-timetable-department-icon" aria-hidden="true" />{department.name}<ChevronRight size={18} className={`saved-timetable-department-indicator${expanded ? ' expanded' : ''}`} aria-hidden="true" /></button>
-                    {expanded && <ul>{department.years.map((year) => <li key={year.name}>
-                      <span className="saved-timetable-tree-label">{year.name}</span>
-                      <ul>{year.semesters.map((semester) => <li key={semester.name}>
-                        <span className="saved-timetable-tree-label">{semester.name}</span>
-                        <ul>{semester.academicYears.map((academicYear) => <li key={academicYear.name}>
-                          <span className="saved-timetable-tree-label saved-timetable-academic-year">{academicYear.name}</span>
-                          <ul>{academicYear.sections.map((section) => <li key={section.name}>
-                            <span className="saved-timetable-tree-label saved-timetable-section">Section {section.name}</span>
-                            <ul className="saved-timetable-versions">{section.versions.map((version) => <li className="saved-timetable-version-row" key={version.versionId}>
-                              <button
-                                type="button"
-                                className={`saved-timetable-version${openedSavedVersionId === version.versionId ? ' active' : ''}`}
-                                aria-pressed={openedSavedVersionId === version.versionId}
-                                title={`${version.status} · ${formatSavedVersionTimestamp(version.createdAt)}`}
-                                disabled={openingVersion}
-                                onClick={() => void openSavedTimetableVersion(version.versionId)}
-                              >
-                                {version.status === 'LOCKED' && <LockKeyhole size={11} aria-hidden="true" />}
-                                <span>Version {version.versionNumber}</span>
-                                <span className={`saved-timetable-status ${version.status.toLowerCase()}`}>{version.status}</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="saved-timetable-delete"
-                                aria-label={`Delete Version ${version.versionNumber}`}
-                                title={version.status === 'LOCKED' ? 'Unlock this version before deleting it.' : `Delete Version ${version.versionNumber}`}
-                                disabled={version.status !== 'SAVED' || openingVersion || deletingVersionId !== null}
-                                onClick={() => void deleteSavedVersion(version)}
-                              >Delete</button>
-                            </li>)}</ul>
-                          </li>)}</ul>
+  const renderSavedTimetableContent = () => <>
+    <img className="saved-timetable-sidebar-logo" src="/schedwise-logo.png" alt="Schedwise" />
+    <div className="saved-timetable-sidebar-heading">
+      <h2><CalendarCheck size={17} aria-hidden="true" />Saved Timetables</h2>
+      {savedNavigationLoading && <span aria-label="Loading saved timetables">…</span>}
+    </div>
+    {savedNavigationError
+      ? <p className="saved-timetable-sidebar-message" role="alert">{savedNavigationError}</p>
+      : savedTimetableTree.length === 0
+        ? <p className="saved-timetable-sidebar-message">{savedNavigationLoading ? 'Loading…' : 'No saved timetables'}</p>
+        : <nav className="saved-timetable-tree" aria-label="Saved timetable versions">
+            <ul>
+              {savedTimetableTree.map((department) => {
+                const expanded = Boolean(expandedSavedDepartments[department.name])
+                return <li key={department.name}>
+                <button
+                  type="button"
+                  className="saved-timetable-tree-label saved-timetable-department saved-timetable-department-toggle"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedSavedDepartments((current) => ({ ...current, [department.name]: !current[department.name] }))}
+                ><GraduationCap size={21} strokeWidth={1.8} className="saved-timetable-department-icon" aria-hidden="true" />{department.name}<ChevronRight size={18} className={`saved-timetable-department-indicator${expanded ? ' expanded' : ''}`} aria-hidden="true" /></button>
+                {expanded && <ul>{department.years.map((year) => <li key={year.name}>
+                  <span className="saved-timetable-tree-label">{year.name}</span>
+                  <ul>{year.semesters.map((semester) => <li key={semester.name}>
+                    <span className="saved-timetable-tree-label">{semester.name}</span>
+                    <ul>{semester.academicYears.map((academicYear) => <li key={academicYear.name}>
+                      <span className="saved-timetable-tree-label saved-timetable-academic-year">{academicYear.name}</span>
+                      <ul>{academicYear.sections.map((section) => <li key={section.name}>
+                        <span className="saved-timetable-tree-label saved-timetable-section">Section {section.name}</span>
+                        <ul className="saved-timetable-versions">{section.versions.map((version) => <li className="saved-timetable-version-row" key={version.versionId}>
+                          <button
+                            type="button"
+                            className={`saved-timetable-version${openedSavedVersionId === version.versionId ? ' active' : ''}`}
+                            aria-pressed={openedSavedVersionId === version.versionId}
+                            title={`${version.status} · ${formatSavedVersionTimestamp(version.createdAt)}`}
+                            disabled={openingVersion}
+                            onClick={() => void openSavedTimetableVersion(version.versionId)}
+                          >
+                            {version.status === 'LOCKED' && <LockKeyhole size={11} aria-hidden="true" />}
+                            <span>Version {version.versionNumber}</span>
+                            <span className={`saved-timetable-status ${version.status.toLowerCase()}`}>{version.status}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="saved-timetable-delete"
+                            aria-label={`Delete Version ${version.versionNumber}`}
+                            title={version.status === 'LOCKED' ? 'Unlock this version before deleting it.' : `Delete Version ${version.versionNumber}`}
+                            disabled={version.status !== 'SAVED' || openingVersion || deletingVersionId !== null}
+                            onClick={() => void deleteSavedVersion(version)}
+                          >Delete</button>
                         </li>)}</ul>
                       </li>)}</ul>
-                    </li>)}</ul>}
-                    </li>
-                  })}
-                </ul>
-              </nav>}
+                    </li>)}</ul>
+                  </li>)}</ul>}
+                </li>
+              })}
+            </ul>
+          </nav>}
+  </>;
+  return <div className="app-shell">
+    <header className="topbar">
+      <img className="college-banner desktop-college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" />
+      <div className="mobile-header-brand">
+        <img className="mobile-schedwise-logo" src="/schedwise-logo.png" alt="Schedwise" />
+        <span className="mobile-notification-bell" aria-hidden="true"><Bell size={25} strokeWidth={2} /></span>
+      </div>
+    </header>
+    <div className="mobile-college-banner-wrap"><img className="mobile-college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" /></div>
+
+    <div className="workspace-layout">
+      <aside className="saved-timetable-sidebar desktop-saved-timetable-sidebar" aria-label="Saved Timetables">
+        {renderSavedTimetableContent()}
       </aside>
       <main className="main-content">
       <div className="page-intro"><p className="eyebrow">PLAN · ORGANIZE · EXCEL</p><h1>College Timetable Generator</h1><div className="intro-college"><GraduationCap size={17} /> Manakula Vinayagar Institute of Technology</div></div>
+      <button className="mobile-saved-timetables-button" type="button" aria-expanded={savedTimetablesOpen} aria-controls="mobile-saved-timetable-panel" onClick={() => setSavedTimetablesOpen((open) => !open)}>
+        <CalendarCheck size={26} aria-hidden="true" /><span>Saved Timetables</span><ChevronRight size={24} aria-hidden="true" />
+      </button>
+      {savedTimetablesOpen && <aside id="mobile-saved-timetable-panel" className="saved-timetable-sidebar mobile-saved-timetable-sidebar" aria-label="Saved Timetables">
+        {renderSavedTimetableContent()}
+      </aside>}
+      <h2 className="mobile-configuration-title">Timetable Configuration</h2>
       <div className="section-list">
         <Accordion id="collegeTimings" number="00" title="COLLEGE TIMINGS" description="Configure the institution-wide working week and period timings." icon={Clock3} open={openSection === 'collegeTimings'} onToggle={toggle}>
           <CollegeTimingsPanel value={collegeTimings} onChange={updateCollegeTimings} />
@@ -2126,6 +2152,8 @@ function App() {
           </section>
         </Accordion>
       </div>
+
+      <OverallConfiguredWorkloadSummary configured={genericWorkload} required={weeklyTimetableCapacity} />
 
       <div className="generate-area">
         <button className="generate-button" onClick={generate} disabled={!canGenerate || isGenerating}><Sparkles size={18} /> {isGenerating ? 'Generating…' : getGenerateTimetableLabel(sectionIds)}</button>
