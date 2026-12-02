@@ -791,41 +791,82 @@ body{background:#f1f6fc}
 
 /* Phase 4 desktop shell and dashboard refinement. */
 .desktop-configuration-title{display:none}
+.desktop-notification-button{display:none}
+@media(min-width:768px){
+  .topbar{position:relative;z-index:20;overflow:visible}
+  .desktop-notification-button{position:absolute;top:50%;right:clamp(18px,2.2vw,34px);display:grid;width:44px;height:44px;place-items:center;transform:translateY(-50%);padding:0;border:0;border-radius:12px;background:transparent;color:#17385f}
+  .desktop-notification-button:hover{background:#dcecff}
+  .desktop-notification-button:focus-visible{outline:3px solid #72a9e8;outline-offset:2px}
+  .desktop-notification-unread-dot{position:absolute;top:5px;right:5px;width:10px;height:10px;border:2px solid #f8fbff;border-radius:50%;background:#e83e46}
+  .desktop-notification-dropdown{position:absolute;z-index:30;top:calc(50% + 25px);right:clamp(18px,2.2vw,34px);display:flex;width:min(390px,calc(100vw - 24px));max-height:min(590px,calc(100vh - 110px));min-height:0;flex-direction:column;overflow:hidden;border:1px solid #d2e0f1;border-radius:16px;background:#f7faff;box-shadow:0 14px 36px rgba(14,42,76,.24);color:#152c4c}
+  .desktop-notification-dropdown-header{display:flex;min-height:58px;align-items:center;gap:10px;padding:10px 13px 10px 17px;border-bottom:1px solid #dce7f4;background:#fff}
+  .desktop-notification-dropdown-header>div{display:flex;min-width:0;flex:1;align-items:center;gap:10px}
+  .desktop-notification-dropdown-header h2{margin:0;color:#102b50;font-size:17px;font-weight:750;line-height:1.2}
+  .desktop-notification-dropdown-header>div>span{padding:4px 8px;border-radius:999px;background:#e6f0ff;color:#315578;font-size:10px;font-weight:700;white-space:nowrap}
+  .desktop-notification-close{display:grid;width:36px;height:36px;flex:none;place-items:center;padding:0;border:0;border-radius:9px;background:transparent;color:#294667}
+  .desktop-notification-close:hover{background:#eaf2fc}
+  .desktop-notification-toolbar{display:flex;min-height:43px;align-items:center;justify-content:flex-end;padding:2px 12px;border-bottom:1px solid #e1eaf5;background:#fff}
+  .desktop-notification-toolbar button{display:flex;min-height:36px;align-items:center;justify-content:center;gap:6px;padding:5px 7px;border:0;border-radius:8px;background:transparent;color:#075bc5;font-size:11px;font-weight:700;white-space:nowrap}
+  .desktop-notification-toolbar button:hover:not(:disabled){background:#eaf3ff}
+  .desktop-notification-toolbar button:disabled{color:#8b9bb0;cursor:default}
+  .desktop-notification-list{display:flex;min-width:0;min-height:0;flex:1;flex-direction:column;gap:8px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:10px 11px 12px}
+  .desktop-notification-list:focus-visible{outline:2px solid #4f9bf0;outline-offset:-3px}
+  .desktop-notification-list .mobile-notification-card{display:grid;min-width:0;grid-template-columns:40px minmax(0,1fr) 24px;align-items:start;gap:9px;padding:10px;border:1px solid #d4e0ef;border-radius:12px;background:#fff;color:#142b4a}
+  .desktop-notification-list .mobile-notification-card.unread{border-color:#b8d2f3;background:#eaf3ff}
+  .desktop-notification-list .mobile-notification-icon{display:grid;width:40px;height:40px;place-items:center;border-radius:11px;background:#e5f1ff;color:#0863c6}
+  .desktop-notification-list .mobile-notification-icon svg{width:23px;height:23px}
+  .desktop-notification-list .mobile-notification-card.generated .mobile-notification-icon{background:#daf2e2;color:#19813e}
+  .desktop-notification-list .mobile-notification-card.saved .mobile-notification-icon{background:#dfedff;color:#0762c5}
+  .desktop-notification-list .mobile-notification-card.workload .mobile-notification-icon{background:#fff0cf;color:#df9200}
+  .desktop-notification-list .mobile-notification-card.failed .mobile-notification-icon{background:#ffe2e2;color:#d82020}
+  .desktop-notification-list .mobile-notification-copy{display:flex;min-width:0;flex-direction:column;gap:3px;padding-top:1px}
+  .desktop-notification-list .mobile-notification-copy strong{color:#111d3b;font-size:13px;font-weight:750;line-height:1.22;overflow-wrap:anywhere}
+  .desktop-notification-list .mobile-notification-copy>span{color:#344b69;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+  .desktop-notification-list .mobile-notification-copy time{margin-top:2px;color:#657992;font-size:10px;line-height:1.25}
+  .desktop-notification-list .mobile-notification-mark-read{display:grid;width:28px;height:34px;place-items:center;margin:-3px -3px 0 0;padding:0;border:0;border-radius:7px;background:transparent}
+  .desktop-notification-list .mobile-notification-mark-read:hover{background:#d7e9ff}
+  .desktop-notification-list .mobile-notification-mark-read span{display:block;width:10px;height:10px;border-radius:50%;background:#075fc7}
+  .desktop-notification-list .mobile-notification-mark-read.is-read span{border:2px solid #8b9db3;background:transparent}
+  .desktop-notification-list .mobile-notification-empty-state{display:flex;min-height:150px;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:22px;border:1px dashed #bdcfe3;border-radius:12px;background:#fff;color:#73849a;text-align:center}
+  .desktop-notification-list .mobile-notification-empty-state svg{color:#4e81b7}
+  .desktop-notification-list .mobile-notification-empty-state p{margin:0;font-size:13px;font-weight:650}
+  .desktop-notification-dropdown button:focus-visible{outline:3px solid #72a9e8;outline-offset:2px}
+}
 @media(min-width:1024px){
   :root{--desktop-sidebar-width:clamp(240px,15vw,292px)}
   .app-shell{min-height:100vh;padding-left:var(--desktop-sidebar-width)}
-  .topbar{height:150px;min-height:150px;padding:12px 26px;justify-content:center;border-bottom:1px solid #c7d8f2}
-  .college-banner{width:min(380px,calc(100% - 36px));max-height:118px}
-  .workspace-layout{position:static;display:block;width:min(100%,1520px);margin:0 auto;padding:0 clamp(26px,3.2vw,58px) 40px;grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch;min-height:calc(100vh - 150px)}
+  .topbar{height:98px;min-height:98px;padding:8px 26px;justify-content:center;border-bottom:1px solid #c7d8f2}
+  .college-banner{width:min(320px,calc(100% - 36px));max-height:94px}
+  .workspace-layout{position:static;display:block;width:min(100%,1520px);margin:0 auto;padding:0 clamp(26px,3.2vw,58px) 34px;grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch;min-height:calc(100vh - 98px)}
   .workspace-layout>.main-content{width:100%;max-width:none;margin:0;padding:0 0 36px}
   .saved-timetable-sidebar{position:fixed;z-index:5;top:0;right:auto;bottom:0;left:0;width:var(--desktop-sidebar-width);height:100vh;min-height:100vh;max-height:100vh;overflow-x:hidden;overflow-y:auto;align-self:stretch;padding:20px 17px 16px;border:0;border-right:1px solid #1c3254;border-radius:0;background:#243d65;color:#fff;box-shadow:3px 0 12px rgba(11,31,59,.12)}
   .saved-timetable-sidebar-logo{align-self:flex-start;width:min(100%,232px);max-height:50px;margin:0 0 17px;object-position:left center}
   .saved-timetable-sidebar-heading{margin-bottom:12px;padding:0 1px 11px 8px}
   .saved-timetable-sidebar .saved-timetable-tree{flex:1;overflow-x:hidden;overflow-y:auto}
-  .workspace-layout>.main-content>.page-intro{position:static;top:auto;left:auto;margin:0 auto 27px;padding:2px 0 0;text-align:center}
-  .page-intro .eyebrow{display:flex;align-items:center;justify-content:center;gap:13px;margin:0 0 10px;color:#1765c3;font-size:13px;font-weight:750;letter-spacing:.17em;white-space:nowrap}
+  .workspace-layout>.main-content>.page-intro{position:static;top:auto;left:auto;margin:0 auto 17px;padding:1px 0 0;text-align:center}
+  .page-intro .eyebrow{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 6px;color:#1765c3;font-size:12px;font-weight:700;letter-spacing:.17em;white-space:nowrap}
   .page-intro .eyebrow::before,.page-intro .eyebrow::after{content:"";display:block;width:clamp(34px,5vw,62px);height:1px;background:#1765c3}
-  .page-intro h1{max-width:100%;margin:0 auto;color:#0d294d;font-size:clamp(34px,3.5vw,48px);line-height:1.1;letter-spacing:-.045em;text-wrap:balance}
-  .intro-college{justify-content:center;gap:8px;margin-top:8px;color:#53657f;font-size:15px;line-height:1.4}
+  .page-intro h1{max-width:100%;margin:0 auto;color:#0d294d;font-size:clamp(32px,2.6vw,36px);line-height:1.12;letter-spacing:-.04em;text-wrap:balance}
+  .intro-college{justify-content:center;gap:7px;margin-top:5px;color:#53657f;font-size:13px;line-height:1.35}
   .intro-college svg{width:21px;height:21px;flex:none;color:#075ec5}
   .mobile-saved-timetables-button,.mobile-configuration-title{display:none}
-  .desktop-configuration-title{display:block;margin:0 0 14px;color:#0d294d;font-size:27px;font-weight:800;letter-spacing:-.035em;line-height:1.2}
-  .section-list{gap:8px}
+  .desktop-configuration-title{display:block;margin:0 0 10px;color:#0d294d;font-size:23px;font-weight:650;letter-spacing:-.03em;line-height:1.2}
+  .section-list{gap:6px}
   .section-list>.accordion:first-child{margin-bottom:0}
-  .section-list>.accordion.is-open{margin-bottom:3px}
+  .section-list>.accordion.is-open{margin-bottom:2px}
   .accordion{border:1px solid #dce7f5;border-radius:13px;background:#fff;box-shadow:0 3px 9px rgba(33,72,121,.055)}
   .accordion.is-open{border-color:#bcd5f2;box-shadow:0 4px 12px rgba(33,72,121,.075)}
-  .accordion-heading,.section-list>.accordion:first-child .accordion-heading,.accordion.is-open .accordion-heading{min-height:76px;gap:14px;padding:11px 19px}
-  .section-icon{width:46px;height:46px;border-radius:12px;background:#e9f2fe;color:#0965cb}
-  .section-icon svg{width:25px;height:25px}
-  .section-number{width:35px;height:35px;background:#eaf2fc;color:#17385f;font-size:13px}
+  .accordion-heading,.section-list>.accordion:first-child .accordion-heading,.accordion.is-open .accordion-heading{min-height:64px;gap:12px;padding:7px 17px}
+  .section-icon{width:40px;height:40px;border-radius:11px;background:#e9f2fe;color:#0965cb}
+  .section-icon svg{width:23px;height:23px}
+  .section-number{width:32px;height:32px;background:#eaf2fc;color:#17385f;font-size:12px}
   .section-copy{gap:4px}
-  .section-title{color:#142b4c;font-size:16px;font-weight:800;line-height:1.15}
-  .section-description{color:#53657f;font-size:12px;line-height:1.3}
+  .section-title{color:#142b4c;font-size:14.5px;font-weight:700;line-height:1.2}
+  .section-description{color:#53657f;font-size:11.5px;line-height:1.3}
   .section-count{max-width:180px;margin:0 8px;padding:6px 12px;border-radius:999px;background:#e4efff;color:#17385f;font-size:12px;font-weight:650;line-height:1.2;text-align:center}
   .chevron{color:#153d6c}
   .chevron svg{width:20px;height:20px}
-  .accordion-panel{padding:17px 20px 19px}
+  .accordion-panel{padding:14px 20px 16px}
   .overall-workload-summary{display:block;margin:19px 0 0;padding:19px 22px;border:1px solid #c9ddf6;border-radius:15px;background:linear-gradient(115deg,#f7fbff,#edf5ff);color:#102b50}
   .overall-workload-label{display:flex;align-items:center;gap:11px;color:#102b50;font-size:15px;font-weight:650}
   .overall-workload-label strong{color:#102b50;font-size:17px;font-weight:800}

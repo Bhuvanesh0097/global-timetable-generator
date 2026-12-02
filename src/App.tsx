@@ -1189,6 +1189,9 @@ function App() {
   const mobileNotificationsButtonRef = useRef<HTMLButtonElement>(null)
   const mobileNotificationSheetRef = useRef<HTMLElement>(null)
   const mobileNotificationSheetCloseRef = useRef<HTMLButtonElement>(null)
+  const desktopNotificationsButtonRef = useRef<HTMLButtonElement>(null)
+  const desktopNotificationDropdownRef = useRef<HTMLElement>(null)
+  const desktopNotificationCloseRef = useRef<HTMLButtonElement>(null)
   const [selection, setSelection] = useState<AcademicConfigurationSelection>({
     department: 'CSE', year: 'III / 3rd Year', semester: 'V / 5th Semester',
   })
@@ -1406,6 +1409,7 @@ function App() {
   const [activeMobileSheet, setActiveMobileSheet] = useState<'saved' | 'notifications' | null>(null)
   const savedTimetablesOpen = activeMobileSheet === 'saved'
   const notificationsOpen = activeMobileSheet === 'notifications'
+  const [desktopNotificationsOpen, setDesktopNotificationsOpen] = useState(false)
   const [mobileSavedTab, setMobileSavedTab] = useState<'department' | 'recent'>('department')
   const [mobileSavedDepartment, setMobileSavedDepartment] = useState<string | null>(null)
   const [mobileExpandedSavedNodes, setMobileExpandedSavedNodes] = useState<Record<string, boolean>>({})
@@ -1607,10 +1611,40 @@ function App() {
   }, [genericWorkload, weeklyTimetableCapacity])
 
   useEffect(() => {
-    if (!notificationsOpen) return
+    if (!notificationsOpen && !desktopNotificationsOpen) return
     const timer = window.setInterval(() => setMobileNotificationNow(Date.now()), 60_000)
     return () => window.clearInterval(timer)
-  }, [notificationsOpen])
+  }, [notificationsOpen, desktopNotificationsOpen])
+
+  useEffect(() => {
+    if (!desktopNotificationsOpen) return
+    const dropdown = desktopNotificationDropdownRef.current
+    const button = desktopNotificationsButtonRef.current
+    const focusFrame = window.requestAnimationFrame(() => desktopNotificationCloseRef.current?.focus())
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return
+      if (!dropdown?.contains(event.target) && !button?.contains(event.target)) setDesktopNotificationsOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setDesktopNotificationsOpen(false)
+      window.requestAnimationFrame(() => desktopNotificationsButtonRef.current?.focus())
+    }
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setDesktopNotificationsOpen(false)
+    }
+    const desktopViewport = window.matchMedia('(min-width: 768px)')
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    desktopViewport.addEventListener('change', handleViewportChange)
+    return () => {
+      window.cancelAnimationFrame(focusFrame)
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+      desktopViewport.removeEventListener('change', handleViewportChange)
+    }
+  }, [desktopNotificationsOpen])
 
   useEffect(() => {
     let current = true
@@ -2453,9 +2487,39 @@ function App() {
       })}
     </div>
   }
+  const renderNotificationHistory = () => mobileNotifications.length === 0
+    ? <div className="mobile-notification-empty-state"><Bell size={30} aria-hidden="true" /><p>You're all caught up.</p></div>
+    : mobileNotifications.map((notification) => <article key={notification.id} className={`mobile-notification-card ${notification.type}${notification.read ? ' read' : ' unread'}`}>
+        <span className="mobile-notification-icon"><MobileNotificationIcon type={notification.type} /></span>
+        <span className="mobile-notification-copy">
+          <strong>{notification.title}</strong>
+          <span>{notification.description}</span>
+          <time dateTime={notification.createdAt}>{formatNotificationTime(notification.createdAt, mobileNotificationNow)}</time>
+        </span>
+        <button type="button" className={`mobile-notification-mark-read${notification.read ? ' is-read' : ''}`} aria-label={`Mark ${notification.title} as ${notification.read ? 'unread' : 'read'}`} onClick={() => toggleMobileNotificationRead(notification.id)}><span /></button>
+      </article>)
   return <div className="app-shell" aria-hidden={activeMobileSheet ? true : undefined}>
     <header className="topbar">
       <img className="college-banner desktop-college-banner" src="/college_banner.png" alt="Manakula Vinayagar Institute of Technology" />
+      <button ref={desktopNotificationsButtonRef} className="desktop-notification-button" type="button" aria-label={unreadMobileNotificationCount > 0 ? `Notifications, ${unreadMobileNotificationCount} unread` : 'Notifications'} aria-haspopup="dialog" aria-expanded={desktopNotificationsOpen} aria-controls="desktop-notifications-dropdown" onClick={() => setDesktopNotificationsOpen((current) => !current)}>
+        <Bell size={25} strokeWidth={2} aria-hidden="true" />
+        {unreadMobileNotificationCount > 0 && <span className="desktop-notification-unread-dot" aria-hidden="true" />}
+      </button>
+      {desktopNotificationsOpen && <section ref={desktopNotificationDropdownRef} id="desktop-notifications-dropdown" className="desktop-notification-dropdown" role="dialog" aria-labelledby="desktop-notification-title">
+        <header className="desktop-notification-dropdown-header">
+          <div><h2 id="desktop-notification-title">Notifications</h2><span>{unreadMobileNotificationCount} unread</span></div>
+          <button ref={desktopNotificationCloseRef} type="button" className="desktop-notification-close" aria-label="Close Notifications" onClick={() => {
+            setDesktopNotificationsOpen(false)
+            window.requestAnimationFrame(() => desktopNotificationsButtonRef.current?.focus())
+          }}><X size={21} aria-hidden="true" /></button>
+        </header>
+        <div className="desktop-notification-toolbar">
+          <button type="button" onClick={markAllMobileNotificationsRead} disabled={unreadMobileNotificationCount === 0}><Check size={17} aria-hidden="true" />Mark all as read</button>
+        </div>
+        <div className="desktop-notification-list" role="region" aria-label="Notification history" tabIndex={0}>
+          {renderNotificationHistory()}
+        </div>
+      </section>}
       <div className="mobile-header-brand">
         <img className="mobile-schedwise-logo" src="/schedwise-logo.png" alt="Schedwise" />
         <button ref={mobileNotificationsButtonRef} className="mobile-notification-button" type="button" aria-label={unreadMobileNotificationCount > 0 ? `Notifications, ${unreadMobileNotificationCount} unread` : 'Notifications'} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls="mobile-notifications-dialog" onClick={openMobileNotifications}>
@@ -2678,17 +2742,7 @@ function App() {
           </button>
         </div>
         <div className="mobile-notification-list" role="region" aria-label="Notification history" tabIndex={0}>
-          {mobileNotifications.length === 0
-            ? <div className="mobile-notification-empty-state"><Bell size={30} aria-hidden="true" /><p>You're all caught up.</p></div>
-            : mobileNotifications.map((notification) => <article key={notification.id} className={`mobile-notification-card ${notification.type}${notification.read ? ' read' : ' unread'}`}>
-                <span className="mobile-notification-icon"><MobileNotificationIcon type={notification.type} /></span>
-                <span className="mobile-notification-copy">
-                  <strong>{notification.title}</strong>
-                  <span>{notification.description}</span>
-                  <time dateTime={notification.createdAt}>{formatNotificationTime(notification.createdAt, mobileNotificationNow)}</time>
-                </span>
-                <button type="button" className={`mobile-notification-mark-read${notification.read ? ' is-read' : ''}`} aria-label={`Mark ${notification.title} as ${notification.read ? 'unread' : 'read'}`} onClick={() => toggleMobileNotificationRead(notification.id)}><span /></button>
-              </article>)}
+          {renderNotificationHistory()}
         </div>
       </section>
     </div>, document.body)}
