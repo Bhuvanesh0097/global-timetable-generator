@@ -2476,6 +2476,7 @@ function App() {
         <CalendarCheck size={26} aria-hidden="true" /><span>Saved Timetables</span><ChevronRight size={24} aria-hidden="true" />
       </button>
       <h2 className="mobile-configuration-title">Timetable Configuration</h2>
+      <h2 className="desktop-configuration-title">Timetable Configuration</h2>
       <div className="section-list">
         <Accordion id="collegeTimings" number="00" title="COLLEGE TIMINGS" description="Configure the institution-wide working week and period timings." icon={Clock3} open={openSection === 'collegeTimings'} onToggle={toggle}>
           <CollegeTimingsPanel value={collegeTimings} onChange={updateCollegeTimings} />
